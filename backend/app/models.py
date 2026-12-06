@@ -1,0 +1,216 @@
+"""API and analysis data models.
+
+The central rule lives here and in `pipeline/validator.py`:
+NO EVIDENCE, NO CONFIRMATION - a requirement is only `confirmed` when it carries
+at least one quote that code has verified against the user's request (S-units)
+or the user's explicit answers (A-units).
+"""
+from __future__ import annotations
+
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+# ---------------------------------------------------------------- evidence units
+
+
+class EvidenceUnit(BaseModel):
+    """A piece of user-provided text that findings may quote.
+
+    S1..Sn are sentences of the original request; A1..A5 are the user's answers
+    to the five clarification questions.
+    """
+
+    id: str
+    kind: Literal["request", "answer"]
+    text: str
+    start: Optional[int] = None  # character offsets for request sentences
+    end: Optional[int] = None
+    question: Optional[str] = None  # for answers: the question that was asked
+
+
+class Evidence(BaseModel):
+    unit_id: str
+    quote: str
+    verified: bool = False
+    match: Literal["exact", "normalized", "fuzzy", "none"] = "none"
+
+
+# ---------------------------------------------------------------- MCQ stage
+
+
+class MCQ(BaseModel):
+    id: str
+    question: str
+    why: str
+    options: list[str]
+    allow_other: bool = True
+    addresses: str = ""  # which ambiguity / missing decision it resolves
+
+
+class PreliminaryAnalysis(BaseModel):
+    objective: str
+    project_type: str
+    explicit_requirements: list[str]
+    vague_expressions: list[str]
+    missing_decisions: list[str]
+    possible_contradictions: list[str]
+    needs_clarification: list[str]
+
+
+class ClarifyRequest(BaseModel):
+    request: str = Field(min_length=1)
+
+
+class ClarifyResponse(BaseModel):
+    preliminary: PreliminaryAnalysis
+    questions: list[MCQ]
+    sentences: list[EvidenceUnit]
+    knowledge_used: list["KBReference"] = []
+
+
+class Answer(BaseModel):
+    question_id: str
+    question: str
+    selected: str
+    other_text: Optional[str] = None
+
+
+class AnalyzeRequest(BaseModel):
+    request: str = Field(min_length=1)
+    answers: list[Answer] = []
+    preliminary: Optional[PreliminaryAnalysis] = None
+
+
+# ---------------------------------------------------------------- findings
+
+Category = Literal[
+    "objective", "deliverable", "feature", "constraint", "date", "responsibility", "budget", "audience", "other"
+]
+
+
+class ConfirmedItem(BaseModel):
+    id: str
+    category: str
+    statement: str
+    evidence: list[Evidence]
+    source: Literal["request", "answer"]
+
+
+class UnclearItem(BaseModel):
+    id: str
+    statement: str
+    reason: str
+    evidence: list[Evidence] = []
+    downgraded: bool = False  # true when a 'confirmed' candidate failed evidence checks
+
+
+class MissingItem(BaseModel):
+    id: str
+    decision: str
+    what_is_missing: str
+    why_it_matters: str
+    source: Literal["agent", "answer_undecided", "knowledge_base"] = "agent"
+    kb_reference: Optional[str] = None
+
+
+class Conflict(BaseModel):
+    id: str
+    summary: str
+    statement_a: Evidence
+    statement_b: Evidence
+    explanation: str
+    resolved_by: Optional[str] = None  # answer id that settles it, if any
+
+
+class Risk(BaseModel):
+    id: str
+    title: str
+    description: str
+    impact: str
+    severity: Literal["low", "medium", "high"]
+    related_ids: list[str] = []
+
+
+class Dependency(BaseModel):
+    id: str
+    from_id: str
+    to_id: str
+    relation: str
+    explanation: str
+
+
+class FollowUpQuestion(BaseModel):
+    id: str
+    question: str
+    why: str
+    priority: Literal["P1", "P2", "P3"]
+    resolves: list[str] = []
+
+
+class KBReference(BaseModel):
+    id: str
+    domain: str
+    category: str
+    text: str
+    score: float
+
+
+class ClarityScore(BaseModel):
+    score: int
+    confirmed: int
+    unclear: int
+    missing: int
+    open_conflicts: int
+    explanation: str
+
+
+class GraphNode(BaseModel):
+    id: str
+    kind: Literal["objective", "confirmed", "unclear", "missing", "conflict", "risk"]
+    label: str
+    detail: str
+    evidence: list[Evidence] = []
+
+
+class GraphEdge(BaseModel):
+    id: str
+    source: str
+    target: str
+    relation: str
+    kind: Literal["structure", "dependency", "conflict", "risk"]
+
+
+class AgentTrace(BaseModel):
+    agent: str
+    status: Literal["done", "failed", "skipped"]
+    summary: str
+    duration_ms: int
+
+
+class AnalysisResult(BaseModel):
+    project_title: str
+    overview: str
+    objective: str
+    project_type: str
+    request: str
+    sentences: list[EvidenceUnit]
+    answers: list[EvidenceUnit]
+    confirmed: list[ConfirmedItem]
+    unclear: list[UnclearItem]
+    missing: list[MissingItem]
+    conflicts: list[Conflict]
+    risks: list[Risk]
+    dependencies: list[Dependency]
+    follow_up_questions: list[FollowUpQuestion]
+    deliverables: list[str]
+    next_steps: list[str]
+    knowledge_used: list[KBReference]
+    clarity: ClarityScore
+    graph_nodes: list[GraphNode]
+    graph_edges: list[GraphEdge]
+    trace: list[AgentTrace]
+    model: str
+
+
+ClarifyResponse.model_rebuild()

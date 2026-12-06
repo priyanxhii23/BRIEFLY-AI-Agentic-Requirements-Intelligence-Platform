@@ -1,0 +1,82 @@
+import type { Answer, ClarifyResponse, Preliminary, StreamEvent } from "./types";
+
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+
+export class ApiError extends Error {}
+
+async function readError(res: Response): Promise<string> {
+  try {
+    const body = await res.json();
+    if (typeof body.detail === "string") return body.detail;
+    if (Array.isArray(body.detail)) return body.detail.map((d: { msg: string }) => d.msg).join(" ");
+  } catch {
+    /* fall through */
+  }
+  return `The server responded with ${res.status}.`;
+}
+
+function networkError(): ApiError {
+  return new ApiError(`Can't reach the BRIEFLY AI engine at ${API_BASE}. Check that the backend is running.`);
+}
+
+export async function getHealth(): Promise<{ llm_configured: boolean; rag_ready: boolean; knowledge_items: number; model: string } | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/health`, { cache: "no-store" });
+    return res.ok ? res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clarify(request: string, signal?: AbortSignal): Promise<ClarifyResponse> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/clarify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ request }),
+      signal,
+    });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw networkError();
+  }
+  if (!res.ok) throw new ApiError(await readError(res));
+  return res.json();
+}
+
+/** Streams real progress events from the orchestrator (Server-Sent Events over a POST). */
+export async function analyse(
+  payload: { request: string; answers: Answer[]; preliminary?: Preliminary | null },
+  onEvent: (e: StreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal,
+    });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw networkError();
+  }
+  if (!res.ok || !res.body) throw new ApiError(await readError(res));
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx;
+    while ((idx = buffer.indexOf("\n\n")) >= 0) {
+      const chunk = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      const line = chunk.split("\n").find((l) => l.startsWith("data: "));
+      if (line) onEvent(JSON.parse(line.slice(6)) as StreamEvent);
+    }
+  }
+}

@@ -1,0 +1,25 @@
+# Render blueprint for the BRIEFLY AI backend (FastAPI).
+# In Render: New > Blueprint > select this repository. Then set ANTHROPIC_API_KEY
+# and BRIEFLY_CORS_ORIGINS (your Vercel URL) in the service's environment.
+services:
+  - type: web
+    name: briefly-ai-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: >-
+      pip install -r requirements.txt &&
+      python -c "from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2; ONNXMiniLM_L6_V2()(['warm-up'])"
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: BRIEFLY_CORS_ORIGINS
+        sync: false
+      - key: BRIEFLY_MODEL
+        value: claude-opus-5-5
+      - key: BRIEFLY_EFFORT
+        value: low

@@ -1,0 +1,189 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------- theme tokens */
+:root {
+  --powder: #bfddf2;
+  --lavender: #d9cff2;
+  --peach: #ffc6ac;
+  --cloud: #faf9ff;
+  --ink: #29283d;
+  --periwinkle: #a9a2d3;
+
+  --bg: #f4f2fc;
+  --bg-2: #eef4fb;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-strong: rgba(255, 255, 255, 0.92);
+  --line: rgba(41, 40, 61, 0.1);
+  --text: #29283d;
+  --text-soft: #5c5a78;
+  --text-faint: #8a88a6;
+  --accent: #6e66a8;
+  --accent-soft: #d9cff2;
+  --glow: rgba(169, 162, 211, 0.45);
+  --shadow: 0 18px 50px -24px rgba(60, 50, 120, 0.35);
+  --orb-a: #bfddf2;
+  --orb-b: #d9cff2;
+  --orb-c: #ffc6ac;
+  --particle: 110, 102, 168;
+
+  --st-confirmed: #5f9e86;
+  --st-unclear: #c8913a;
+  --st-missing: #e07a62;
+  --st-conflicts: #c9607a;
+  --st-risks: #9a72c9;
+  --st-dependencies: #5b93c2;
+}
+
+[data-theme="dark"] {
+  --bg: #16152b;
+  --bg-2: #1c1a36;
+  --surface: rgba(38, 35, 70, 0.62);
+  --surface-strong: rgba(44, 41, 80, 0.92);
+  --line: rgba(217, 207, 242, 0.12);
+  --text: #f1eefc;
+  --text-soft: #bdb7dd;
+  --text-faint: #8c86b3;
+  --accent: #c9bfff;
+  --accent-soft: #3a3466;
+  --glow: rgba(169, 162, 211, 0.35);
+  --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.65);
+  --orb-a: #2d4a6b;
+  --orb-b: #4a3d80;
+  --orb-c: #7a4a52;
+  --particle: 201, 191, 255;
+
+  --st-confirmed: #8fd1b5;
+  --st-unclear: #f0c77e;
+  --st-missing: #ffab95;
+  --st-conflicts: #f095ab;
+  --st-risks: #c8a6f2;
+  --st-dependencies: #9cc8ef;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-line: var(--line);
+  --color-ink: var(--text);
+  --color-soft: var(--text-soft);
+  --color-faint: var(--text-faint);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-powder: var(--powder);
+  --color-lavender: var(--lavender);
+  --color-peach: var(--peach);
+  --color-periwinkle: var(--periwinkle);
+  --font-display: var(--font-fraunces);
+  --font-sans: var(--font-manrope);
+}
+
+/* ---------------------------------------------------------------- base */
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-manrope), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.7s ease, color 0.7s ease;
+}
+
+.theme-fade,
+.theme-fade * {
+  transition: background-color 0.7s ease, border-color 0.7s ease, color 0.5s ease, box-shadow 0.7s ease, fill 0.5s ease;
+}
+
+::selection {
+  background: var(--peach);
+  color: #29283d;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+.font-display {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+}
+
+/* glass surface used by panels and the dock (in the components layer so utilities can override it) */
+@layer components {
+  .glass {
+    background: var(--surface);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+}
+
+/* ---------------------------------------------------------------- ambient */
+.orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.75;
+  will-change: transform;
+}
+[data-theme="dark"] .orb {
+  opacity: 0.55;
+}
+.orb-1 { animation: drift-1 26s ease-in-out infinite alternate; }
+.orb-2 { animation: drift-2 32s ease-in-out infinite alternate; }
+.orb-3 { animation: drift-3 38s ease-in-out infinite alternate; }
+
+@keyframes drift-1 { to { transform: translate3d(12vw, 8vh, 0) scale(1.15); } }
+@keyframes drift-2 { to { transform: translate3d(-10vw, -6vh, 0) scale(0.9); } }
+@keyframes drift-3 { to { transform: translate3d(6vw, -10vh, 0) scale(1.1); } }
+
+/* animated border for the idea input */
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+.aurora-border {
+  position: relative;
+  border-radius: 28px;
+  padding: 1.5px;
+  background: conic-gradient(from var(--angle), var(--powder), var(--lavender), var(--peach), var(--periwinkle), var(--powder));
+  animation: spin-angle 9s linear infinite;
+}
+@keyframes spin-angle { to { --angle: 360deg; } }
+
+.dash-flow {
+  stroke-dasharray: 4 6;
+  animation: dash 1.6s linear infinite;
+}
+@keyframes dash { to { stroke-dashoffset: -20; } }
+
+.pulse-soft { animation: pulse-soft 2.4s ease-in-out infinite; }
+@keyframes pulse-soft {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+/* React Flow theming */
+.react-flow { --xy-background-color: transparent; }
+.react-flow__controls { box-shadow: var(--shadow); border-radius: 14px; overflow: hidden; }
+.react-flow__controls-button { background: var(--surface-strong); border-color: var(--line); color: var(--text); fill: var(--text); }
+.react-flow__controls-button svg { fill: var(--text); }
+.react-flow__attribution { display: none; }
+.react-flow__edge-text { fill: var(--text-soft); font-size: 10px; }
+.react-flow__edge-textbg { fill: var(--bg); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
