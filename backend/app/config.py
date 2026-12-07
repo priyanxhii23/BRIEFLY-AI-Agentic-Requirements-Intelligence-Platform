@@ -18,10 +18,23 @@ def _origins() -> list[str]:
     return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
 
 
+def _provider() -> str:
+    explicit = os.getenv("BRIEFLY_PROVIDER", "").strip().lower()
+    if explicit in {"gemini", "anthropic"}:
+        return explicit
+    # Auto-detect: prefer whichever key is present, Gemini first (it has a free tier).
+    if os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"):
+        return "gemini"
+    return "anthropic"
+
+
 @dataclass(frozen=True)
 class Settings:
+    provider: str = field(default_factory=_provider)
     model: str = field(default_factory=lambda: os.getenv("BRIEFLY_MODEL", "claude-opus-5-5"))
     effort: str = field(default_factory=lambda: os.getenv("BRIEFLY_EFFORT", "low"))
+    gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "")
+    gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest"))
     cors_origins: list[str] = field(default_factory=_origins)
     chroma_dir: Path = field(
         default_factory=lambda: (BACKEND_DIR / os.getenv("BRIEFLY_CHROMA_DIR", ".chroma")).resolve()
@@ -39,10 +52,16 @@ settings = Settings()
 
 
 def llm_credentials_present() -> bool:
-    """True when the Anthropic SDK has an obvious credential to use.
+    """True when the selected provider has a credential configured.
 
-    The SDK can also authenticate with an `ant auth login` profile, which we
-    cannot cheaply detect, so a missing variable is reported as 'not configured'
-    while a real call still gets a chance to succeed.
+    For Anthropic, the SDK can also authenticate with an `ant auth login` profile,
+    which we cannot cheaply detect, so a missing variable is reported as
+    'not configured' while a real call still gets a chance to succeed.
     """
+    if settings.provider == "gemini":
+        return bool(settings.gemini_api_key)
     return bool(os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN"))
+
+
+def active_model() -> str:
+    return settings.gemini_model if settings.provider == "gemini" else settings.model

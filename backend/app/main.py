@@ -15,7 +15,8 @@ from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
 
 from . import orchestrator  # noqa: E402
 from .config import llm_credentials_present, settings  # noqa: E402
-from .llm import ClaudeLLM, LLMError  # noqa: E402
+from .config import active_model  # noqa: E402
+from .llm import LLMError, make_llm  # noqa: E402
 from .models import AnalyzeRequest, ClarifyRequest, ClarifyResponse  # noqa: E402
 from .rag.knowledge import knowledge_base  # noqa: E402
 
@@ -25,7 +26,7 @@ log = logging.getLogger("briefly")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.llm = getattr(app.state, "llm", None) or ClaudeLLM()
+    app.state.llm = getattr(app.state, "llm", None) or make_llm()
     app.state.kb = getattr(app.state, "kb", None) or knowledge_base
     # Index the knowledge base in the background so the server answers health checks immediately.
     asyncio.get_running_loop().run_in_executor(None, app.state.kb.build)
@@ -62,7 +63,8 @@ async def health(request: Request) -> dict:
     return {
         "status": "ok",
         "llm_configured": llm_credentials_present(),
-        "model": request.app.state.llm.model,
+        "provider": settings.provider,
+        "model": active_model(),
         "rag_ready": kb.ready,
         "rag_error": kb.error,
         "knowledge_items": len(kb.chunks),

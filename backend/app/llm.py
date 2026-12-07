@@ -55,6 +55,15 @@ class LLM(Protocol):
     async def structured(self, *, system: str, prompt: str, schema: type[T], effort: str | None = None) -> T: ...
 
 
+def make_llm() -> "LLM":
+    """Pick the LLM provider from configuration (Gemini if its key is set, else Claude)."""
+    if settings.provider == "gemini":
+        from .llm_gemini import GeminiLLM  # imported lazily so google-genai is only needed when used
+
+        return GeminiLLM()
+    return ClaudeLLM()
+
+
 class ClaudeLLM:
     """Claude via the official SDK, with structured outputs validated against Pydantic schemas."""
 

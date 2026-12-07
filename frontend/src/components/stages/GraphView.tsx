@@ -70,7 +70,7 @@ export default function GraphView({ r }: { r: AnalysisResult }) {
 
   return (
     <section className="relative mx-auto h-[calc(100dvh-88px)] max-w-[1400px] px-3 pb-24">
-      <div className="pointer-events-none absolute left-6 top-2 z-10 max-w-sm">
+      <div className="glass pointer-events-none absolute left-6 top-4 z-20 max-w-xs rounded-2xl bg-surface-strong px-4 py-3">
         <h1 className="font-display text-3xl font-light text-ink">Requirement graph</h1>
         <p className="mt-1 text-sm text-soft">Drag to pan, scroll to zoom, select a node for details. Arrows show what depends on what.</p>
         <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-soft">

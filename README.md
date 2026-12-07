@@ -6,6 +6,8 @@
 
 Built by **Priyanshi Sahu (Team 27)** for CodeAstra India 2026.
 
+> **LLM provider:** BRIEFLY AI runs on **Google Gemini** (free tier) or **Anthropic Claude**. It auto-detects from whichever key you set. The default model is `gemini-flash-lite-latest`.
+
 ---
 
 ## What the app does
@@ -56,7 +58,7 @@ frontend/                Next.js 16 + React 19 + Tailwind 4 + Framer Motion + Re
 
 ## Run it locally
 
-Requirements: Python 3.12+, Node 22+, and a Claude API key.
+Requirements: Python 3.12+, Node 22+, and one LLM key, either a free **Gemini** key (https://aistudio.google.com/apikey) or an **Anthropic** key (https://platform.claude.com).
 
 **1. Backend** (from `backend/`)
 
@@ -76,7 +78,7 @@ pip install -r requirements-dev.txt
 cp .env.example .env
 ```
 
-Put your key in `backend/.env` as `ANTHROPIC_API_KEY=...`. Locally, `ant auth login` works instead of a key, though the health check then reports the key as missing. Then start the server:
+Put a key in `backend/.env`: `GEMINI_API_KEY=...` (free) or `ANTHROPIC_API_KEY=...`. Then start the server:
 
 ```bash
 uvicorn app.main:app --reload --port 8000
@@ -116,7 +118,7 @@ cd frontend && node e2e/walkthrough.mjs
 
 ## Deploy
 
-- **Backend → Render**: New, then Blueprint, then this repository (`render.yaml`). Set `ANTHROPIC_API_KEY` and `BRIEFLY_CORS_ORIGINS` (your Vercel URL). A `backend/Dockerfile` is included for any container host.
+- **Backend → Render**: New, then Blueprint, then this repository (`render.yaml`). Set `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY`) and `BRIEFLY_CORS_ORIGINS` (your Vercel URL). A `backend/Dockerfile` is included for any container host.
 - **Frontend → Vercel**: import the repository, set the root directory to `frontend`, and set `NEXT_PUBLIC_API_URL` to the backend URL.
 
 The API key only ever lives on the backend.
@@ -125,7 +127,10 @@ The API key only ever lives on the backend.
 
 | Variable | Where | Default | Purpose |
 |---|---|---|---|
-| `ANTHROPIC_API_KEY` | backend | none | Claude API key (required for analysis) |
+| `GEMINI_API_KEY` | backend | none | Google Gemini key (free tier); if set, Gemini is used |
+| `GEMINI_MODEL` | backend | `gemini-flash-lite-latest` | Gemini model |
+| `BRIEFLY_PROVIDER` | backend | auto | Force `gemini` or `anthropic` |
+| `ANTHROPIC_API_KEY` | backend | none | Claude API key (used if no Gemini key) |
 | `BRIEFLY_MODEL` | backend | `claude-opus-5-5` | Model used by all agents |
 | `BRIEFLY_EFFORT` | backend | `low` | Reasoning effort for agents (the MCQ writer uses `medium`) |
 | `BRIEFLY_CORS_ORIGINS` | backend | `http://localhost:3000` | Comma-separated allowed frontend origins |
@@ -133,7 +138,7 @@ The API key only ever lives on the backend.
 
 ## Status and known limitations
 
-- The full pipeline is implemented and covered by tests that use an LLM test double. **Output quality with the live Claude API still has to be checked once a key is configured.**
+- The full pipeline has been run end-to-end against the live **Gemini** API (clarify + six-agent analysis + evidence verification), and is also covered by tests that use an LLM test double.
 - Sessions are stored in the browser (`localStorage`); there is no server-side persistence or login.
 - The graph uses a simple column layout by node type rather than ELK.js.
 - Industry-specific knowledge packs beyond the 8 bundled domains are future work.

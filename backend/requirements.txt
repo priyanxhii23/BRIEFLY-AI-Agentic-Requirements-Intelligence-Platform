@@ -8,3 +8,4 @@ llama-index-vector-stores-chroma==0.7.0
 rapidfuzz==3.14.7
 pysbd==0.3.4
 python-dotenv==1.2.4
+google-genai==3.7.0
