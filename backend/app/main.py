@@ -17,7 +17,8 @@ from . import orchestrator  # noqa: E402
 from .config import llm_credentials_present, settings  # noqa: E402
 from .config import active_model  # noqa: E402
 from .llm import LLMError, make_llm  # noqa: E402
-from .models import AnalyzeRequest, ClarifyRequest, ClarifyResponse  # noqa: E402
+from .agents import decisions  # noqa: E402
+from .models import AnalyzeRequest, ClarifyRequest, ClarifyResponse, DecisionOptionsRequest, DecisionOptionsResponse  # noqa: E402
 from .rag.knowledge import knowledge_base  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -78,10 +79,21 @@ async def clarify(body: ClarifyRequest, request: Request) -> ClarifyResponse:
     return await orchestrator.clarify(text, request.app.state.llm, request.app.state.kb)
 
 
+@app.post("/api/decision-options", response_model=DecisionOptionsResponse)
+async def decision_options(body: DecisionOptionsRequest, request: Request) -> DecisionOptionsResponse:
+    """Suggest answer options for open decisions (Decision Quest). Suggestions only; nothing is confirmed here."""
+    text = _check_request(body.request)
+    if not body.items:
+        return DecisionOptionsResponse(options={})
+    if len(body.items) > 15:
+        raise HTTPException(422, "Too many decisions at once.")
+    return DecisionOptionsResponse(options=await decisions.suggest(text, body.items, request.app.state.llm))
+
+
 @app.post("/api/analyze")
 async def analyze(body: AnalyzeRequest, request: Request) -> StreamingResponse:
     body.request = _check_request(body.request)
-    if len(body.answers) > 10:
+    if len(body.answers) > 25:
         raise HTTPException(422, "Too many answers.")
 
     async def stream():

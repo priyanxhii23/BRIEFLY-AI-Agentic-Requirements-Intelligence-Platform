@@ -17,7 +17,7 @@ type P = { hx: number; hy: number; sx: number; sy: number; x: number; y: number;
 
 const COUNT = 96;
 const PALETTE_LIGHT = ["#8fb9dc", "#a9a2d3", "#f3a98a", "#7d74b8", "#b9a6ea"];
-const PALETTE_DARK = ["#9cc8ef", "#c9bfff", "#ffc6ac", "#a9a2d3", "#e4dcff"];
+const PALETTE_DARK = ["#f1a9bb", "#c97994", "#c9de70", "#fcd5df", "#e7f3a6"];
 
 function buildParticles(): P[] {
   const rand = mulberry32(27);
@@ -109,7 +109,7 @@ export default function ClarityField({ order, cx = 0.5, cy = 0.5, intensity = 1 
       // faint orbits fade in as the structure forms
       if (o > 0.55) {
         ctx.lineWidth = 1;
-        ctx.strokeStyle = dark ? `rgba(201,191,255,${(o - 0.55) * 0.35 * live.intensity})` : `rgba(110,102,168,${(o - 0.55) * 0.3 * live.intensity})`;
+        ctx.strokeStyle = dark ? `rgba(241,169,187,${(o - 0.55) * 0.3 * live.intensity})` : `rgba(110,102,168,${(o - 0.55) * 0.3 * live.intensity})`;
         for (const radius of [0.09, 0.16, 0.235, 0.31]) {
           ctx.beginPath();
           ctx.arc(w * live.cx, h * live.cy, radius * Math.min(w, h) * 0.95, 0, Math.PI * 2);
@@ -146,7 +146,7 @@ export default function ClarityField({ order, cx = 0.5, cy = 0.5, intensity = 1 
           const d = Math.hypot(a.x - b.x, a.y - b.y);
           if (d < maxD) {
             const alpha = (1 - d / maxD) * (0.08 + o * 0.32) * live.intensity;
-            ctx.strokeStyle = dark ? `rgba(201,191,255,${alpha})` : `rgba(110,102,168,${alpha})`;
+            ctx.strokeStyle = dark ? `rgba(241,169,187,${alpha})` : `rgba(110,102,168,${alpha})`;
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
@@ -168,8 +168,8 @@ export default function ClarityField({ order, cx = 0.5, cy = 0.5, intensity = 1 
       // the core, which brightens as clarity grows
       if (o > 0.05) {
         const g = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, 70 + o * 40);
-        g.addColorStop(0, dark ? `rgba(255,198,172,${0.5 * o * live.intensity})` : `rgba(255,198,172,${0.75 * o * live.intensity})`);
-        g.addColorStop(1, "rgba(255,198,172,0)");
+        g.addColorStop(0, dark ? `rgba(201,222,112,${0.42 * o * live.intensity})` : `rgba(255,198,172,${0.75 * o * live.intensity})`);
+        g.addColorStop(1, dark ? "rgba(201,222,112,0)" : "rgba(255,198,172,0)");
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(centerX, centerY, 110 + o * 40, 0, Math.PI * 2);

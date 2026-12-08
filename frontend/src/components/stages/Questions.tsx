@@ -3,43 +3,52 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
+import { burst } from "@/lib/burst";
 import type { MCQ } from "@/lib/types";
+import Brie from "../world/Brie";
 
 type Answers = Record<string, { selected: string; other?: string }>;
 
 const STOPS = [
-  { x: 40, y: 54 }, { x: 170, y: 22 }, { x: 300, y: 58 }, { x: 430, y: 24 }, { x: 560, y: 50 },
+  { x: 40, y: 104 }, { x: 170, y: 72 }, { x: 300, y: 108 }, { x: 430, y: 74 }, { x: 560, y: 100 },
 ];
-const PATH = "M40 54 C 100 54, 110 22, 170 22 S 250 58, 300 58 S 380 24, 430 24 S 510 50, 560 50";
+const PATH = "M40 104 C 100 104, 110 72, 170 72 S 250 108, 300 108 S 380 74, 430 74 S 510 100, 560 100";
 
-function ProgressPath({ current, answered, onJump }: { current: number; answered: boolean[]; onJump: (i: number) => void }) {
+/** A stepping-stone journey. Brie walks to the stone of the current question. */
+function ProgressPath({ current, answered, onJump, walking }: { current: number; answered: boolean[]; onJump: (i: number) => void; walking: boolean }) {
   const done = answered.filter(Boolean).length;
+  const at = current < 0 ? Math.min(done, 4) : current;
+  const finished = current < 0 && done === 5;
   return (
-    <div className="w-full max-w-[600px]">
-      <svg viewBox="0 0 600 80" className="w-full" role="img" aria-label={`${done} of 5 questions answered`}>
-        <path d={PATH} fill="none" stroke="var(--line)" strokeWidth="10" strokeLinecap="round" />
-        <motion.path
-          d={PATH}
-          fill="none"
-          stroke="var(--peach)"
-          strokeWidth="10"
-          strokeLinecap="round"
-          initial={false}
-          animate={{ pathLength: done / 5 }}
-          transition={{ duration: 0.8, ease: "easeInOut" }}
-        />
+    <div className="w-full max-w-[620px]">
+      <svg viewBox="0 0 600 130" className="w-full overflow-visible" role="img" aria-label={`${done} of 5 questions answered`}>
+        <path d={PATH} fill="none" stroke="var(--line)" strokeWidth="12" strokeLinecap="round" />
+        <motion.path d={PATH} fill="none" stroke="var(--prop-1)" strokeWidth="12" strokeLinecap="round" initial={false}
+          animate={{ pathLength: done / 5 }} transition={{ duration: 0.8, ease: "easeInOut" }} />
+        <path d={PATH} fill="none" stroke="var(--surface-strong)" strokeWidth="2" strokeLinecap="round" className="dash-flow" opacity=".7" />
         {STOPS.map((s, i) => {
           const isCurrent = i === current;
+          const reachable = answered[i] || i <= done;
           return (
-            <g key={i} onClick={() => (answered[i] || i <= answered.filter(Boolean).length) && onJump(i)} style={{ cursor: "pointer" }}>
-              {isCurrent && <circle cx={s.x} cy={s.y} r="20" fill="var(--lavender)" className="pulse-soft" style={{ transformOrigin: `${s.x}px ${s.y}px` }} />}
-              <circle cx={s.x} cy={s.y} r="14" fill={answered[i] ? "var(--accent)" : "var(--surface-strong)"} stroke={isCurrent ? "var(--accent)" : "var(--line)"} strokeWidth="2" />
-              <text x={s.x} y={s.y + 4.5} textAnchor="middle" fontSize="12" fontWeight="700" fill={answered[i] ? "var(--cloud)" : "var(--text)"}>
+            <g key={i} onClick={() => reachable && onJump(i)} style={{ cursor: reachable ? "pointer" : "default" }} aria-hidden>
+              {isCurrent && <circle cx={s.x} cy={s.y} r="22" fill="var(--accent-soft)" className="pulse-soft" style={{ transformOrigin: `${s.x}px ${s.y}px` }} />}
+              <ellipse cx={s.x} cy={s.y + 4} rx="17" ry="7" fill="var(--island-rock-2)" />
+              <ellipse cx={s.x} cy={s.y} rx="17" ry="9" fill={answered[i] ? "var(--accent)" : "var(--surface-strong)"} stroke={isCurrent ? "var(--accent)" : "var(--line)"} strokeWidth="2" />
+              <text x={s.x} y={s.y + 4} textAnchor="middle" fontSize="11" fontWeight="800" fill={answered[i] ? "var(--btn-text)" : "var(--text)"}>
                 {answered[i] ? "✓" : i + 1}
               </text>
             </g>
           );
         })}
+        <motion.g initial={false} animate={{ x: STOPS[at].x - 22, y: STOPS[at].y - 56 }} transition={{ type: "spring", stiffness: 90, damping: 16 }}>
+          <Brie x={0} y={0} size={44} mood={finished ? "cheer" : walking ? "walk" : "idle"} title="Brie on the clarity path" />
+        </motion.g>
+        {finished && (
+          <motion.g initial={{ scale: 0 }} animate={{ scale: 1 }} style={{ transformOrigin: "590px 100px" }}>
+            <path d="M590 100 V66" stroke="var(--prop-ink)" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M590 67 L612 74 L590 81 Z" fill="#ffd166" stroke="var(--prop-ink)" strokeWidth="1.8" />
+          </motion.g>
+        )}
       </svg>
     </div>
   );
@@ -51,6 +60,7 @@ export default function Questions({
   const firstOpen = questions.findIndex((q) => !answers[q.id]);
   const [step, setStep] = useState<number>(firstOpen === -1 ? questions.length : -1); // -1 = intro
   const [dir, setDir] = useState(1);
+  const [walking, setWalking] = useState(false);
   const answered = questions.map((q) => {
     const a = answers[q.id];
     return !!a && (a.selected !== "Other" || !!a.other?.trim());
@@ -60,13 +70,19 @@ export default function Questions({
   const go = (n: number) => {
     setDir(n > step ? 1 : -1);
     setStep(n);
+    setWalking(true);
+    window.setTimeout(() => setWalking(false), 1100);
   };
   const q = step >= 0 && step < questions.length ? questions[step] : null;
 
   const otherDraft = q ? answers[q.id]?.other ?? "" : "";
 
-  const choose = (option: string) => {
+  const choose = (option: string, el?: HTMLElement | null) => {
     if (!q) return;
+    if (el) {
+      const r = el.getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + r.height / 2, 12);
+    }
     if (option === "Other") {
       onAnswer(q.id, { selected: "Other", other: otherDraft });
       return;
@@ -92,10 +108,11 @@ export default function Questions({
     <section className="relative mx-auto flex min-h-[calc(100dvh-88px)] max-w-3xl flex-col items-center justify-center px-6 pb-20">
       <AnimatePresence mode="wait" custom={dir}>
         {step === -1 && (
-          <motion.div key="intro" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="text-center">
+          <motion.div key="intro" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="flex flex-col items-center text-center">
+            <Brie mood="think" size={96} className="mb-4" />
             <p className="text-lg text-soft">Before we turn this into a brief, let&apos;s clear a few things up.</p>
             <h1 className="font-display mt-4 text-[clamp(2.2rem,5vw,3.8rem)] font-light leading-tight text-ink">
-              Five little questions.
+              Five little challenges.
               <br />
               Much clearer decisions.
             </h1>
@@ -104,7 +121,7 @@ export default function Questions({
             </p>
             <div className="mt-9 flex justify-center gap-3">
               <button onClick={onEditIdea} className="glass rounded-full px-5 py-3 font-semibold text-soft hover:text-ink">Edit my idea</button>
-              <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => go(0)} className="rounded-full bg-[var(--ink)] px-7 py-3 font-semibold text-[var(--cloud)] [[data-theme=dark]_&]:bg-[var(--peach)] [[data-theme=dark]_&]:text-[var(--ink)]">
+              <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => go(0)} className="btn-primary rounded-full px-7 py-3 font-bold">
                 Start the questions
               </motion.button>
             </div>
@@ -121,33 +138,36 @@ export default function Questions({
             transition={{ type: "spring", stiffness: 220, damping: 26 }}
             className="flex w-full flex-col items-center"
           >
-            <ProgressPath current={step} answered={answered} onJump={go} />
+            <ProgressPath current={step} answered={answered} onJump={go} walking={walking} />
             <p className="mt-2 text-sm font-semibold text-accent" aria-live="polite">
-              Getting closer to clarity — {step + 1} of 5
+              Stone {step + 1} of 5 on the clarity path
             </p>
             <h2 className="font-display text-balance mt-6 text-center text-[clamp(1.7rem,3.6vw,2.6rem)] font-light leading-snug text-ink">{q.question}</h2>
             <p className="mt-3 max-w-[56ch] text-center text-soft">{q.why}</p>
-            <div className="mt-9 flex w-full flex-wrap justify-center gap-3" role="radiogroup" aria-label={q.question}>
+            <div className="mt-9 grid w-full gap-3 sm:grid-cols-2" role="radiogroup" aria-label={q.question}>
               {[...q.options, ...(q.allow_other ? ["Other"] : [])].map((opt, i) => {
                 const selected = answers[q.id]?.selected === opt;
+                const undecided = opt === "Not decided yet";
                 return (
                   <motion.button
                     key={opt}
                     role="radio"
                     aria-checked={selected}
-                    onClick={() => choose(opt)}
-                    whileHover={{ y: -3 }}
+                    onClick={(e) => choose(opt, e.currentTarget)}
+                    initial={{ opacity: 0, y: 18, rotate: i % 2 ? 1.2 : -1.2 }}
+                    animate={selected ? { opacity: 1, y: -4, rotate: 0, scale: [1, 1.06, 1] } : { opacity: 1, y: 0, rotate: 0, scale: 1 }}
+                    whileHover={{ y: -6, rotate: i % 2 ? -1 : 1 }}
                     whileTap={{ scale: 0.95 }}
-                    animate={selected ? { scale: [1, 1.08, 1] } : { scale: 1 }}
-                    transition={{ duration: 0.35 }}
-                    className={`relative flex min-h-[64px] items-center gap-3 rounded-[24px] border px-5 py-3.5 text-left text-base font-semibold transition-colors ${
-                      selected ? "border-transparent bg-[var(--accent)] text-[var(--cloud)] shadow-[0_12px_30px_-12px_var(--glow)] [[data-theme=dark]_&]:text-[var(--ink)]" : "glass text-ink hover:border-[var(--periwinkle)]"
-                    } ${opt === "Not decided yet" ? "italic" : ""}`}
+                    transition={{ type: "spring", stiffness: 260, damping: 18, delay: selected ? 0 : 0.04 * i }}
+                    className={`group relative flex min-h-[72px] items-center gap-3.5 overflow-hidden rounded-[22px] border px-5 py-4 text-left text-base font-semibold transition-colors ${
+                      selected ? "border-transparent bg-[var(--accent)] text-[var(--btn-text)] shadow-[0_16px_36px_-14px_var(--glow)]" : "glass text-ink hover:border-[var(--accent)]"
+                    } ${undecided ? "italic" : ""} ${opt === "Other" || undecided ? "sm:col-span-1" : ""}`}
                   >
-                    <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs ${selected ? "bg-white/25" : "bg-accent-soft text-ink"}`}>
-                      {selected ? <Check size={14} aria-hidden /> : i + 1}
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-sm font-bold transition-transform group-hover:rotate-6 ${selected ? "bg-white/25" : "bg-accent-soft text-ink"}`}>
+                      {selected ? <Check size={16} aria-hidden /> : undecided ? "?" : opt === "Other" ? "✎" : i + 1}
                     </span>
-                    {opt}
+                    <span className="relative">{opt}</span>
+                    {selected && <motion.span layoutId={`sel-${q.id}`} className="absolute inset-0 -z-0 rounded-[22px] ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg)]" />}
                   </motion.button>
                 );
               })}
@@ -169,7 +189,7 @@ export default function Questions({
                   placeholder="Type your answer"
                   className="glass flex-1 rounded-full px-5 py-3 text-ink outline-none"
                 />
-                <button disabled={!otherDraft.trim()} className="rounded-full bg-[var(--accent)] px-5 font-semibold text-[var(--cloud)] disabled:opacity-40 [[data-theme=dark]_&]:text-[var(--ink)]">Save</button>
+                <button disabled={!otherDraft.trim()} className="btn-primary rounded-full px-5 font-bold">Save</button>
               </motion.form>
             )}
             <div className="mt-10 flex gap-3">
@@ -187,7 +207,7 @@ export default function Questions({
 
         {step === questions.length && (
           <motion.div key="done" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="w-full text-center">
-            <ProgressPath current={-1} answered={answered} onJump={go} />
+            <ProgressPath current={-1} answered={answered} onJump={go} walking={false} />
             <h1 className="font-display mt-6 text-[clamp(2.2rem,5vw,3.6rem)] font-light text-ink">
               {count === 5 ? "Lovely. We have a clearer picture now." : `${count} of 5 answered so far.`}
             </h1>
@@ -208,7 +228,7 @@ export default function Questions({
               whileTap={{ scale: 0.97 }}
               disabled={count < 5}
               onClick={onFinish}
-              className="mt-9 rounded-full bg-[var(--ink)] px-8 py-4 text-lg font-semibold text-[var(--cloud)] disabled:opacity-40 [[data-theme=dark]_&]:bg-[var(--peach)] [[data-theme=dark]_&]:text-[var(--ink)]"
+              className="btn-primary mt-9 rounded-full px-8 py-4 text-lg font-bold"
             >
               Build my brief
             </motion.button>

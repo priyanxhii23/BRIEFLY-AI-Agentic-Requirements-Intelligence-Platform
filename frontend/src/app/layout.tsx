@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Manrope } from "next/font/google";
+import { Instrument_Serif, Manrope } from "next/font/google";
 import "@xyflow/react/dist/style.css";
 import "./globals.css";
 
-const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", axes: ["SOFT", "WONK", "opsz"] });
+const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif" });
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
 
 export const metadata: Metadata = {
-  title: "BRIEFLY AI: clarity before code",
+  title: "BRIEFLY AI: Clarity before code",
   description:
     "Turn scattered thoughts, vague requests and incomplete ideas into evidence-backed briefs that are ready to build.",
 };
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f4f2fc" },
-    { media: "(prefers-color-scheme: dark)", color: "#16152b" },
+    { media: "(prefers-color-scheme: dark)", color: "#24101f" },
   ],
 };
 
@@ -24,7 +24,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem('briefly-theme')
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${manrope.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${serif.variable} ${manrope.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

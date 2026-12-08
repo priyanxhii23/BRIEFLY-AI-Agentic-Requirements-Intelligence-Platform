@@ -47,6 +47,30 @@ def main(out_dir: str) -> None:
         with c.stream("POST", "/api/analyze", json=body) as r:
             sse = "".join(line + "\n" for line in r.iter_lines())
         (out / "analyze.sse").write_text(sse)
+
+        # Decision Quest suggestions for the open items of that analysis
+        res = json.loads([l for l in sse.splitlines() if l.startswith("data: ")][-1][6:])["data"]
+        items = [{"id": m["id"], "decision": m["decision"], "detail": m["what_is_missing"]} for m in res["missing"]]
+        from app.agents.decisions import DecisionOptionSet, DecisionOptionsOut
+        llm.outputs[DecisionOptionSet] = DecisionOptionSet(items=[
+            DecisionOptionsOut(id=it["id"], options=["Bank payment gateway", "UPI aggregator", "Payment service provider"][: 3 - (i % 2)])
+            for i, it in enumerate(items)])
+        opts = c.post("/api/decision-options", json={"request": REQUEST, "items": items}).json()
+        (out / "decision-options.json").write_text(json.dumps(opts, indent=1))
+
+        # A second analysis after a Decision Quest answer: the gateway decision is now the user's own words.
+        from app.agents.ambiguity import AmbiguityOutput
+        from app.agents.base import Quote
+        from app.agents.extraction import ExtractedRequirement, ExtractionOutput
+        ex = llm.outputs[ExtractionOutput]
+        llm.outputs[ExtractionOutput] = ExtractionOutput(requirements=[*ex.requirements, ExtractedRequirement(
+            category="feature", statement="Payments through the bank's payment gateway", evidence=[Quote(unit_id="A3", quote="Bank payment gateway")])],
+            deliverables=ex.deliverables)
+        am = llm.outputs[AmbiguityOutput]
+        llm.outputs[AmbiguityOutput] = AmbiguityOutput(unclear=am.unclear, missing=[m for m in am.missing if "Payment" not in m.decision])
+        body["answers"].append({"question_id": "DQ-M1", "question": items[0]["decision"] if items else "Payment gateway", "selected": "Bank payment gateway"})
+        with c.stream("POST", "/api/analyze", json=body) as r:
+            (out / "analyze-2.sse").write_text("".join(line + "\n" for line in r.iter_lines()))
     (out / "health.json").write_text(json.dumps({"status": "ok", "llm_configured": True, "model": "test-double",
                                                 "rag_ready": True, "knowledge_items": 127}))
     print("fixtures written to", out)

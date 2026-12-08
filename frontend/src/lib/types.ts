@@ -1,4 +1,5 @@
 // Mirrors backend/app/models.py
+export type Scene = "restaurant" | "campus" | "event" | "supply" | "marketing" | "software" | "general";
 export type EvidenceUnit = { id: string; kind: "request" | "answer"; text: string; start?: number | null; end?: number | null; question?: string | null };
 export type Evidence = { unit_id: string; quote: string; verified: boolean; match: string };
 export type MCQ = { id: string; question: string; why: string; options: string[]; allow_other: boolean; addresses: string };
@@ -7,7 +8,7 @@ export type Preliminary = {
   missing_decisions: string[]; possible_contradictions: string[]; needs_clarification: string[];
 };
 export type KBReference = { id: string; domain: string; category: string; text: string; score: number };
-export type ClarifyResponse = { preliminary: Preliminary; questions: MCQ[]; sentences: EvidenceUnit[]; knowledge_used: KBReference[] };
+export type ClarifyResponse = { preliminary: Preliminary; questions: MCQ[]; sentences: EvidenceUnit[]; knowledge_used: KBReference[]; scene?: Scene };
 export type Answer = { question_id: string; question: string; selected: string; other_text?: string };
 
 export type ConfirmedItem = { id: string; category: string; statement: string; evidence: Evidence[]; source: "request" | "answer" };
@@ -28,7 +29,7 @@ export type AnalysisResult = {
   confirmed: ConfirmedItem[]; unclear: UnclearItem[]; missing: MissingItem[]; conflicts: Conflict[];
   risks: Risk[]; dependencies: Dependency[]; follow_up_questions: FollowUp[];
   deliverables: string[]; next_steps: string[]; knowledge_used: KBReference[]; clarity: Clarity;
-  graph_nodes: GraphNode[]; graph_edges: GraphEdge[]; trace: AgentTrace[]; model: string;
+  graph_nodes: GraphNode[]; graph_edges: GraphEdge[]; trace: AgentTrace[]; model: string; scene?: Scene;
 };
 
 export type AgentKey = "rag" | "intent" | "extraction" | "ambiguity" | "contradiction" | "risk" | "clarification" | "validator";

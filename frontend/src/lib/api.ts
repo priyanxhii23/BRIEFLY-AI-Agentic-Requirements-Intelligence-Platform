@@ -80,3 +80,23 @@ export async function analyse(
     }
   }
 }
+
+/** Suggested answer options for open decisions (Decision Quest). Suggestions only. */
+export async function decisionOptions(
+  request: string, items: { id: string; decision: string; detail?: string }[], signal?: AbortSignal,
+): Promise<Record<string, string[]>> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/decision-options`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ request, items }),
+      signal,
+    });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw networkError();
+  }
+  if (!res.ok) throw new ApiError(await readError(res));
+  return (await res.json()).options ?? {};
+}

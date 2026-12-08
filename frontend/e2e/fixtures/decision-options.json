@@ -1,0 +1,18 @@
+{
+ "options": {
+  "M1": [
+   "Bank payment gateway",
+   "UPI aggregator",
+   "Payment service provider"
+  ],
+  "M2": [
+   "Bank payment gateway",
+   "UPI aggregator"
+  ],
+  "M3": [
+   "Bank payment gateway",
+   "UPI aggregator",
+   "Payment service provider"
+  ]
+ }
+}

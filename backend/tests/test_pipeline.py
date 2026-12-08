@@ -18,6 +18,7 @@ from app.agents.ambiguity import AmbiguityOutput, MissingOut, UnclearOut  # noqa
 from app.agents.base import Quote  # noqa: E402
 from app.agents.clarification import FollowUpOut, FollowUpOutput, MCQOut, MCQSet  # noqa: E402
 from app.agents.contradiction import ConflictOut, ContradictionOutput  # noqa: E402
+from app.agents.decisions import DecisionOptionSet, DecisionOptionsOut  # noqa: E402
 from app.agents.extraction import ExtractedRequirement, ExtractionOutput  # noqa: E402
 from app.agents.intent import IntentOutput  # noqa: E402
 from app.agents.risk import DependencyOut, RiskOut, RiskOutput  # noqa: E402
@@ -85,6 +86,10 @@ class ScriptedLLM:
                 dependencies=[DependencyOut(from_id="R2", to_id="M2", relation="blocked by", explanation="e"),
                               DependencyOut(from_id="R2", to_id="NOPE", relation="x", explanation="dropped")],
             ),
+            DecisionOptionSet: DecisionOptionSet(items=[
+                DecisionOptionsOut(id="M2", options=["Bank payment gateway", "UPI aggregator", "Other", "Payment service"]),
+                DecisionOptionsOut(id="ZZ", options=["ignored"]),
+            ]),
             FollowUpOutput: FollowUpOutput(
                 follow_up_questions=[FollowUpOut(question="Which payment gateway?", why="Blocks UPI", priority="P1",
                                                  resolves=["M2", "BAD"])],
@@ -218,3 +223,40 @@ def test_missing_api_key_gives_clear_error(monkeypatch):
 
 def test_rejects_too_short_requests(client):
     assert client.post("/api/clarify", json={"request": "hi"}).status_code == 422
+
+
+def test_scene_classifier_prefers_business_domain():
+    from app.scene import classify
+    assert classify("bakery website", REQUEST) == "restaurant"
+    assert classify("college fest", "tech fest for 1,500 students") == "campus"
+    assert classify("vendor onboarding", "onboard a new packaging vendor") == "supply"
+    assert classify("community garden", "shared garden plots") == "general"
+
+
+def test_clarify_and_analysis_report_scene(client):
+    assert client.post("/api/clarify", json={"request": REQUEST}).json()["scene"] == "restaurant"
+    assert _run_analysis(client)[-1]["data"]["scene"] == "restaurant"
+
+
+def test_decision_options_are_filtered_to_known_ids(client):
+    r = client.post("/api/decision-options", json={"request": REQUEST, "items": [
+        {"id": "M2", "decision": "Payment gateway selection", "detail": "Provider not named"}]})
+    assert r.status_code == 200, r.text
+    opts = r.json()["options"]
+    assert list(opts) == ["M2"]                       # unknown id "ZZ" dropped
+    assert "Other" not in opts["M2"] and len(opts["M2"]) == 3
+
+
+def test_resolved_decision_answers_become_evidence(client):
+    """A Decision Quest answer is sent as an extra answer; it is quotable evidence like any other."""
+    body = {"request": REQUEST, "answers": [
+        {"question_id": "Q1", "question": "At launch, how will customers get orders?", "selected": "Pickup only"},
+        {"question_id": "DQ-M2", "question": "Payment gateway selection", "selected": "Other", "other_text": "Bank payment gateway"},
+    ]}
+    events = []
+    with client.stream("POST", "/api/analyze", json=body) as r:
+        for line in r.iter_lines():
+            if line.startswith("data: "):
+                events.append(json.loads(line[6:]))
+    res = events[-1]["data"]
+    assert [a["text"] for a in res["answers"]] == ["Pickup only", "Bank payment gateway"]

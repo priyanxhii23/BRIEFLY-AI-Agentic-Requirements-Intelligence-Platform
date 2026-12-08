@@ -3,17 +3,52 @@
 import { motion } from "framer-motion";
 import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import type { AgentKey, AgentStatus } from "@/lib/types";
+import type { ReactNode } from "react";
+import Brie from "../world/Brie";
 
 export type AgentState = Record<AgentKey, { status: AgentStatus; summary: string }>;
 
-export const AGENT_INFO: { key: AgentKey; name: string; task: string; color: string }[] = [
-  { key: "intent", name: "Intent Agent", task: "Identifies objectives and intended outcomes.", color: "var(--powder)" },
-  { key: "extraction", name: "Requirement Extraction", task: "Extracts explicit requirements and deliverables.", color: "var(--lavender)" },
-  { key: "ambiguity", name: "Ambiguity Agent", task: "Detects vague, incomplete and undefined information.", color: "var(--peach)" },
-  { key: "contradiction", name: "Contradiction Agent", task: "Identifies conflicting statements.", color: "#f2b8c6" },
-  { key: "risk", name: "Technical Risk Agent", task: "Identifies implementation risks and constraints.", color: "#cdb8f0" },
-  { key: "clarification", name: "Clarification Agent", task: "Prioritises questions for unresolved decisions.", color: "#b9e0d2" },
+export const AGENT_INFO: { key: AgentKey; name: string; persona: string; task: string; color: string }[] = [
+  { key: "intent", name: "Intent Agent", persona: "The Navigator", task: "Identifies objectives and intended outcomes.", color: "#bfddf2" },
+  { key: "extraction", name: "Requirement Extraction", persona: "The Collector", task: "Extracts explicit requirements and deliverables.", color: "#d9cff2" },
+  { key: "ambiguity", name: "Ambiguity Agent", persona: "The Fog Spotter", task: "Detects vague, incomplete and undefined information.", color: "#ffc6ac" },
+  { key: "contradiction", name: "Contradiction Agent", persona: "The Balancer", task: "Identifies conflicting statements.", color: "#f2b8c6" },
+  { key: "risk", name: "Technical Risk Agent", persona: "The Guardian", task: "Identifies implementation risks and constraints.", color: "#d6c4f5" },
+  { key: "clarification", name: "Clarification Agent", persona: "The Questioner", task: "Prioritises questions for unresolved decisions.", color: "#c9de70" },
 ];
+
+/** Each agent is a distinct little being with its own silhouette and tool. Drawn around (0,0). */
+function AgentBeing({ k, color, status }: { k: AgentKey; color: string; status: AgentStatus }) {
+  const ink = "#29283d";
+  const st = { stroke: ink, strokeWidth: 2.2, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
+  const body: Record<string, ReactNode> = {
+    intent: <><circle r="24" fill={color} {...st} /><path d="M0 -14 L5 0 L0 14 L-5 0 Z" fill="#fff" {...st} strokeWidth={1.6} /><circle r="2.5" fill={ink} /></>,
+    extraction: <><rect x="-22" y="-22" width="44" height="44" rx="12" fill={color} {...st} /><path d="M-10 -8 h20 M-10 0 h14 M-10 8 h18" {...st} /></>,
+    ambiguity: <><path d="M-24 6 q-2 -18 14 -18 q6 -12 20 -4 q14 0 12 14 q8 10 -4 16 h-36 q-10 -2 -6 -8 z" fill={color} {...st} /><circle cx="6" cy="2" r="7" fill="#fff" {...st} strokeWidth={1.8} /><path d="M11 7 l6 6" {...st} /></>,
+    contradiction: <><path d="M0 -24 L24 0 L0 24 L-24 0 Z" fill={color} {...st} /><path d="M-12 -2 h24 M0 -10 v12 M-12 -2 l-4 8 h8 z M12 -2 l-4 8 h8 z" {...st} strokeWidth={1.6} fill="#fff" /></>,
+    risk: <><path d="M0 -25 L21 -15 V4 Q21 18 0 26 Q-21 18 -21 4 V-15 Z" fill={color} {...st} /><path d="M0 -10 V4 M0 10 v1" {...st} strokeWidth={3} /></>,
+    clarification: <><path d="M-22 -18 h44 v28 h-24 l-10 10 v-10 h-10 z" fill={color} {...st} /><text y="2" textAnchor="middle" fontSize="18" fontWeight="800" fill={ink}>?</text></>,
+  };
+  const working = status === "running";
+  return (
+    <motion.g
+      animate={working ? { y: [0, -6, 0], rotate: [0, -4, 4, 0] } : { y: 0, rotate: 0 }}
+      transition={working ? { duration: 1.2, repeat: Infinity, ease: "easeInOut" } : { duration: 0.3 }}
+      opacity={status === "waiting" ? 0.5 : 1}
+    >
+      {body[k]}
+      {/* eyes: closed while waiting, open while working or done */}
+      {status === "waiting" ? (
+        <path d="M-8 -26 q3 2 6 0 M2 -26 q3 2 6 0" stroke={ink} strokeWidth="1.6" fill="none" transform="translate(0 -6)" />
+      ) : (
+        <g transform="translate(0 -34)">
+          <circle cx="-6" cy="0" r="5" fill="#fff" stroke={ink} strokeWidth="1.4" /><circle cx="6" cy="0" r="5" fill="#fff" stroke={ink} strokeWidth="1.4" />
+          <circle cx={working ? -5 : -6} cy={working ? 1 : 0} r="2.2" fill={ink} /><circle cx={working ? 7 : 6} cy={working ? 1 : 0} r="2.2" fill={ink} />
+        </g>
+      )}
+    </motion.g>
+  );
+}
 
 export const initialAgents = (): AgentState =>
   ({
@@ -22,7 +57,7 @@ export const initialAgents = (): AgentState =>
     clarification: { status: "waiting", summary: "" }, validator: { status: "waiting", summary: "" },
   }) as AgentState;
 
-const R = 150;
+const R = 160;
 const pos = (i: number) => {
   const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
   return { x: 220 + Math.cos(a) * R, y: 220 + Math.sin(a) * R };
@@ -43,29 +78,37 @@ export default function AgentsRun({ agents, error, onRetry, onBack }: { agents: 
   return (
     <section className="relative mx-auto flex min-h-[calc(100dvh-88px)] max-w-6xl flex-col items-center justify-center gap-10 px-6 pb-16 lg:flex-row lg:items-center">
       <div className="relative w-full max-w-[440px] shrink-0">
-        <svg viewBox="0 0 440 440" className="w-full" aria-hidden>
+        <svg viewBox="0 0 440 440" className="w-full overflow-visible" aria-hidden>
+          <circle cx="220" cy="220" r={R} fill="none" stroke="var(--line)" strokeWidth="1.5" strokeDasharray="3 8" />
           {AGENT_INFO.map((a, i) => {
             const p = pos(i);
             const s = agents[a.key].status;
             return (
-              <line key={a.key} x1="220" y1="220" x2={p.x} y2={p.y} stroke={s === "running" ? "var(--accent)" : "var(--line)"} strokeWidth={s === "running" ? 2 : 1.2}
-                className={s === "running" ? "dash-flow" : ""} opacity={s === "waiting" ? 0.5 : 1} />
+              <path key={a.key} d={`M220 220 Q ${(220 + p.x) / 2 + (p.y - 220) * 0.25} ${(220 + p.y) / 2 - (p.x - 220) * 0.25} ${p.x} ${p.y}`} fill="none"
+                stroke={s === "running" ? "var(--accent)" : s === "done" ? "var(--st-confirmed)" : "var(--line)"} strokeWidth={s === "running" ? 3 : 1.5}
+                className={s === "running" ? "energy-flow" : ""} strokeLinecap="round" opacity={s === "waiting" ? 0.5 : 1} />
             );
           })}
-          <motion.circle cx="220" cy="220" r="62" fill="var(--surface-strong)" stroke="var(--periwinkle)" strokeWidth="1.5"
-            animate={{ r: coreActive ? [62, 68, 62] : 62 }} transition={{ repeat: coreActive ? Infinity : 0, duration: 1.6 }} />
-          <circle cx="220" cy="220" r="42" fill="var(--peach)" opacity={0.25 + 0.75 * (finished / 6)} />
-          <text x="220" y="215" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--text)">Orchestrator</text>
-          <text x="220" y="234" textAnchor="middle" fontSize="12" fill="var(--text-soft)">{finished} of 6 agents</text>
+          <motion.circle cx="220" cy="220" r="66" fill="var(--surface-strong)" stroke="var(--accent)" strokeWidth="1.5"
+            animate={{ r: coreActive ? [66, 72, 66] : 66 }} transition={{ repeat: coreActive ? Infinity : 0, duration: 1.6 }} />
+          <circle cx="220" cy="220" r="56" fill="var(--prop-1)" opacity={0.2 + 0.6 * (finished / 6)} />
+          <Brie x={192} y={168} size={56} mood={agents.validator.status === "done" ? "cheer" : coreActive || finished < 6 ? "think" : "idle"} title="Brie, the orchestrator" />
+          <text x="220" y="256" textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--text)">{finished} of 6 agents</text>
           {AGENT_INFO.map((a, i) => {
             const p = pos(i);
             const s = agents[a.key].status;
             return (
-              <g key={a.key}>
-                {s === "running" && <circle cx={p.x} cy={p.y} r="40" fill={a.color} opacity="0.45" className="pulse-soft" style={{ transformOrigin: `${p.x}px ${p.y}px` }} />}
-                <motion.circle cx={p.x} cy={p.y} r="28" fill={a.color} stroke={s === "done" ? "var(--st-confirmed)" : s === "failed" ? "var(--st-missing)" : "var(--surface-strong)"} strokeWidth="3"
-                  animate={{ opacity: s === "waiting" ? 0.45 : 1, scale: s === "done" ? [1, 1.12, 1] : 1 }} style={{ transformOrigin: `${p.x}px ${p.y}px` }} transition={{ duration: 0.5 }} />
-                <text x={p.x} y={p.y + 5} textAnchor="middle" fontSize="15" fontWeight="700" fill="#29283d">{i + 1}</text>
+              <g key={a.key} transform={`translate(${p.x} ${p.y})`}>
+                {s === "running" && <circle r="40" fill={a.color} opacity="0.4" className="pulse-soft" />}
+                <AgentBeing k={a.key} color={a.color} status={s} />
+                {s === "done" && (
+                  <motion.g initial={{ scale: 0 }} animate={{ scale: 1 }} transform="translate(22 18)">
+                    <circle r="9" fill="var(--st-confirmed)" stroke="var(--surface-strong)" strokeWidth="2" />
+                    <path d="M-4 0 l3 3 l5 -6" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+                  </motion.g>
+                )}
+                {s === "failed" && <g transform="translate(22 18)"><circle r="9" fill="var(--st-missing)" /><text y="4" textAnchor="middle" fontSize="12" fontWeight="800" fill="#fff">!</text></g>}
+                <text y="44" textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--text-soft)">{a.persona}</text>
               </g>
             );
           })}
@@ -74,7 +117,7 @@ export default function AgentsRun({ agents, error, onRetry, onBack }: { agents: 
 
       <div className="w-full max-w-xl">
         <h1 className="font-display text-balance text-[clamp(1.9rem,4vw,3rem)] font-light leading-tight text-ink">
-          {error ? "The analysis stopped." : finished === 6 && agents.validator.status === "done" ? "Your brief is ready." : "Six specialists are reading your idea."}
+          {error ? "The analysis stopped." : finished === 6 && agents.validator.status === "done" ? "Your brief is ready." : "Your agent council is at work."}
         </h1>
         <p className="mt-3 text-soft">
           {agents.rag.summary || "Each agent has one job. The orchestrator combines their findings, and code checks every quote against your own words."}
@@ -83,7 +126,7 @@ export default function AgentsRun({ agents, error, onRetry, onBack }: { agents: 
           <div role="alert" className="mt-6 rounded-2xl border border-[var(--st-missing)]/40 bg-[var(--st-missing)]/10 p-5">
             <p className="text-ink">{error}</p>
             <div className="mt-4 flex gap-3">
-              <button onClick={onRetry} className="rounded-full bg-[var(--ink)] px-5 py-2.5 font-semibold text-[var(--cloud)] [[data-theme=dark]_&]:bg-[var(--peach)] [[data-theme=dark]_&]:text-[var(--ink)]">Try again</button>
+              <button onClick={onRetry} className="btn-primary rounded-full px-5 py-2.5 font-bold">Try again</button>
               <button onClick={onBack} className="rounded-full px-5 py-2.5 font-semibold text-soft hover:text-ink">Back to the questions</button>
             </div>
           </div>
@@ -96,7 +139,7 @@ export default function AgentsRun({ agents, error, onRetry, onBack }: { agents: 
                   <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold text-[#29283d]" style={{ background: a.color }}>{i + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-3">
-                      <span className="font-semibold text-ink">{a.name}</span>
+                      <span className="font-semibold text-ink">{a.name} <span className="font-normal text-faint">· {a.persona}</span></span>
                       <span className="flex items-center gap-1.5 text-xs font-semibold text-soft"><StatusIcon s={st.status} />{label[st.status]}</span>
                     </span>
                     <span className="block text-sm text-soft">{st.status === "waiting" || !st.summary ? a.task : st.summary}</span>

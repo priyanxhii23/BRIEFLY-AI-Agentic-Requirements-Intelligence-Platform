@@ -30,6 +30,7 @@ from .models import (
     EvidenceUnit,
 )
 from .rag.knowledge import KnowledgeBase
+from .scene import classify as classify_scene
 from .text import answer_units, segment_request
 
 T = TypeVar("T")
@@ -57,7 +58,8 @@ async def clarify(request: str, llm: LLM, kb: KnowledgeBase) -> ClarifyResponse:
     prelim = await preliminary.run(ctx, llm)
     ctx.knowledge = await asyncio.to_thread(kb.retrieve, f"{prelim.project_type}. {prelim.objective}. {request}", 8)
     questions = await clarification.generate_mcqs(ctx, llm, prelim)
-    return ClarifyResponse(preliminary=prelim, questions=questions, sentences=sentences, knowledge_used=ctx.knowledge)
+    return ClarifyResponse(preliminary=prelim, questions=questions, sentences=sentences, knowledge_used=ctx.knowledge,
+                           scene=classify_scene(prelim.project_type, request))
 
 
 async def _as_finished(coros: dict[str, Awaitable[Any]]) -> AsyncIterator[tuple[str, Any]]:
@@ -227,5 +229,6 @@ async def analyse(req: AnalyzeRequest, llm: LLM, kb: KnowledgeBase) -> AsyncIter
         graph_edges=edges,
         trace=trace,
         model=getattr(llm, "model", settings.model),
+        scene=classify_scene(intent_out.project_type, req.request),
     )
     yield _event("result", data=result.model_dump())

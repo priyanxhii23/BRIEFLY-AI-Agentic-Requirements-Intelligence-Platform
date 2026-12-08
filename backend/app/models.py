@@ -67,6 +67,22 @@ class ClarifyResponse(BaseModel):
     questions: list[MCQ]
     sentences: list[EvidenceUnit]
     knowledge_used: list["KBReference"] = []
+    scene: str = "general"
+
+
+class DecisionItem(BaseModel):
+    id: str
+    decision: str
+    detail: str = ""
+
+
+class DecisionOptionsRequest(BaseModel):
+    request: str = Field(min_length=1)
+    items: list[DecisionItem]
+
+
+class DecisionOptionsResponse(BaseModel):
+    options: dict[str, list[str]]
 
 
 class Answer(BaseModel):
@@ -211,6 +227,7 @@ class AnalysisResult(BaseModel):
     graph_edges: list[GraphEdge]
     trace: list[AgentTrace]
     model: str
+    scene: str = "general"
 
 
 ClarifyResponse.model_rebuild()
