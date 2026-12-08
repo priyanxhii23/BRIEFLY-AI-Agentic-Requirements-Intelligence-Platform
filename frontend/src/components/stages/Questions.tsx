@@ -105,7 +105,7 @@ export default function Questions({
   });
 
   return (
-    <section className="relative mx-auto flex min-h-[calc(100dvh-88px)] max-w-3xl flex-col items-center justify-center px-6 pb-20">
+    <section className="relative mx-auto flex min-h-[calc(100dvh-96px)] max-w-4xl flex-col items-center justify-center px-6 pb-20">
       <AnimatePresence mode="wait" custom={dir}>
         {step === -1 && (
           <motion.div key="intro" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="flex flex-col items-center text-center">
@@ -139,11 +139,11 @@ export default function Questions({
             className="flex w-full flex-col items-center"
           >
             <ProgressPath current={step} answered={answered} onJump={go} walking={walking} />
-            <p className="mt-2 text-sm font-semibold text-accent" aria-live="polite">
-              Stone {step + 1} of 5 on the clarity path
+            <p className="mt-2 font-label text-sm font-semibold uppercase tracking-[.16em] text-accent" aria-live="polite">
+              Question {step + 1} of 5
             </p>
-            <h2 className="font-display text-balance mt-6 text-center text-[clamp(1.7rem,3.6vw,2.6rem)] font-light leading-snug text-ink">{q.question}</h2>
-            <p className="mt-3 max-w-[56ch] text-center text-soft">{q.why}</p>
+            <h2 className="font-display text-balance mt-5 text-center text-[clamp(2rem,4vw,3.2rem)] leading-[1.08] text-ink">{q.question}</h2>
+            <p className="mt-3 max-w-[56ch] text-center text-lg text-soft">{q.why}</p>
             <div className="mt-9 grid w-full gap-3 sm:grid-cols-2" role="radiogroup" aria-label={q.question}>
               {[...q.options, ...(q.allow_other ? ["Other"] : [])].map((opt, i) => {
                 const selected = answers[q.id]?.selected === opt;
@@ -159,7 +159,7 @@ export default function Questions({
                     whileHover={{ y: -6, rotate: i % 2 ? -1 : 1 }}
                     whileTap={{ scale: 0.95 }}
                     transition={{ type: "spring", stiffness: 260, damping: 18, delay: selected ? 0 : 0.04 * i, scale: { type: "tween", duration: 0.35, ease: "easeOut" } }}
-                    className={`group relative flex min-h-[72px] items-center gap-3.5 overflow-hidden rounded-[22px] border px-5 py-4 text-left text-base font-semibold transition-colors ${
+                    className={`group relative flex min-h-[72px] items-center gap-3.5 overflow-hidden rounded-[22px] border px-5 py-4 text-left text-[17px] font-semibold transition-colors ${
                       selected ? "border-transparent bg-[var(--accent)] text-[var(--btn-text)] shadow-[0_16px_36px_-14px_var(--glow)]" : "glass text-ink hover:border-[var(--accent)]"
                     } ${undecided ? "italic" : ""} ${opt === "Other" || undecided ? "sm:col-span-1" : ""}`}
                   >

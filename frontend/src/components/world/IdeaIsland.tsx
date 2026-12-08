@@ -12,10 +12,12 @@ const line = { stroke: S.ink, strokeWidth: 2.4, strokeLinejoin: "round" as const
 export const SCENE_LABEL: Record<Scene, string> = {
   restaurant: "Café corner", campus: "Campus green", event: "Festival field", supply: "Supply harbour",
   marketing: "Signal hill", software: "Code garden", general: "Idea lighthouse",
+  product: "Launch studio", travel: "Voyage peaks", healthcare: "Care garden", retail: "Market street",
 };
 
 const SCENE_CARRY: Record<Scene, BrieCarry> = {
   restaurant: "menu", campus: "flag", event: "flag", supply: "box", marketing: "card", software: "card", general: "none",
+  product: "box", travel: "flag", healthcare: "card", retail: "box",
 };
 
 function Tree({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
@@ -205,6 +207,8 @@ function General() {
 
 const SCENES: Record<Scene, () => ReactNode> = {
   restaurant: Restaurant, campus: Campus, event: EventScene, supply: Supply, marketing: Marketing, software: Software, general: General,
+  // 2D fallback only (used when WebGL is unavailable): closest illustrated scene
+  product: Marketing, travel: General, healthcare: General, retail: Restaurant,
 };
 
 /**

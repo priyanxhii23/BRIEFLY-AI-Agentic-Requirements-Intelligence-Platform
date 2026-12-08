@@ -17,8 +17,11 @@ from . import orchestrator  # noqa: E402
 from .config import llm_credentials_present, settings  # noqa: E402
 from .config import active_model  # noqa: E402
 from .llm import LLMError, make_llm  # noqa: E402
-from .agents import decisions  # noqa: E402
-from .models import AnalyzeRequest, ClarifyRequest, ClarifyResponse, DecisionOptionsRequest, DecisionOptionsResponse  # noqa: E402
+from .agents import decisions, scope  # noqa: E402
+from .models import (  # noqa: E402
+    AnalyzeRequest, ClarifyRequest, ClarifyResponse, DecisionOptionsRequest, DecisionOptionsResponse,
+    DeliverableItem, DeliverablesRequest, DeliverablesResponse, ScopeCheckRequest, ScopeCheckResponse,
+)
 from .rag.knowledge import knowledge_base  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -88,6 +91,28 @@ async def decision_options(body: DecisionOptionsRequest, request: Request) -> De
     if len(body.items) > 15:
         raise HTTPException(422, "Too many decisions at once.")
     return DecisionOptionsResponse(options=await decisions.suggest(text, body.items, request.app.state.llm))
+
+
+@app.post("/api/scope-check", response_model=ScopeCheckResponse)
+async def scope_check(body: ScopeCheckRequest, request: Request) -> ScopeCheckResponse:
+    """Scope Guard: classify a proposed addition against the current scope. The user decides."""
+    text = _check_request(body.request)
+    if len(body.scope) > 80:
+        raise HTTPException(422, "Too many scope items.")
+    out = await scope.check_scope(text, [(i.id, i.text, i.status) for i in body.scope], body.addition.strip(), request.app.state.llm)
+    return ScopeCheckResponse(**out.model_dump())
+
+
+@app.post("/api/deliverables", response_model=DeliverablesResponse)
+async def deliverables(body: DeliverablesRequest, request: Request) -> DeliverablesResponse:
+    """Deliverable Builder: deliverables grounded in confirmed requirement ids only."""
+    text = _check_request(body.request)
+    if not body.requirements:
+        raise HTTPException(422, "There are no confirmed requirements to build deliverables from yet.")
+    if len(body.requirements) > 60:
+        raise HTTPException(422, "Too many requirements.")
+    out = await scope.build_deliverables(text, [(r.id, r.statement) for r in body.requirements], request.app.state.llm)
+    return DeliverablesResponse(deliverables=[DeliverableItem(**d.model_dump()) for d in out])
 
 
 @app.post("/api/analyze")

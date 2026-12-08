@@ -85,6 +85,46 @@ class DecisionOptionsResponse(BaseModel):
     options: dict[str, list[str]]
 
 
+class ScopeItemIn(BaseModel):
+    id: str
+    text: str
+    status: str = "confirmed"
+
+
+class ScopeCheckRequest(BaseModel):
+    request: str = Field(min_length=1)
+    scope: list[ScopeItemIn] = []
+    addition: str = Field(min_length=3, max_length=300)
+
+
+class ScopeCheckResponse(BaseModel):
+    verdict: Literal["already_covered", "related", "new", "scope_expanding"]
+    related_ids: list[str]
+    impact: str
+    reason: str
+
+
+class RequirementIn(BaseModel):
+    id: str
+    statement: str
+
+
+class DeliverablesRequest(BaseModel):
+    request: str = Field(min_length=1)
+    requirements: list[RequirementIn]
+
+
+class DeliverableItem(BaseModel):
+    title: str
+    phase: Literal["Plan", "Design", "Build", "Test", "Launch"]
+    priority: Literal["High", "Medium", "Low"]
+    requirement_ids: list[str]
+
+
+class DeliverablesResponse(BaseModel):
+    deliverables: list[DeliverableItem]
+
+
 class Answer(BaseModel):
     question_id: str
     question: str

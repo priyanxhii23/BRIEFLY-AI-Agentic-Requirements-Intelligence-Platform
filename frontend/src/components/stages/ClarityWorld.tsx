@@ -6,6 +6,10 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, 
 import type { Scene } from "@/lib/types";
 import Brie from "../world/Brie";
 import { SCENE_LABEL } from "../world/IdeaIsland";
+import dynamic from "next/dynamic";
+import { useReducedMotionPref, useTheme, useWebGL } from "@/lib/theme";
+
+const ClarityWorld3D = dynamic(() => import("../three/ClarityWorld3D"), { ssr: false });
 import type { AnalysisResult, Evidence, EvidenceUnit } from "@/lib/types";
 
 export type Category = "confirmed" | "unclear" | "missing" | "conflicts" | "risks" | "dependencies";
@@ -265,7 +269,7 @@ function District({ k, n }: { k: Category; n: number }) {
  * are empty plots, conflicts are clashing stones, risks are warning beacons, and dependencies
  * are the bridges and signposts that join everything. Every count comes from the analysis.
  */
-export default function ClarityWorld({
+export function ClarityMap2D({
   r, scene, onOpenBrief, onOpenUniverse, onOpenDecisions,
 }: { r: AnalysisResult; scene: Scene; onOpenBrief: () => void; onOpenUniverse: () => void; onOpenDecisions: () => void }) {
   const [open, setOpen] = useState<Category | null>(null);
@@ -378,6 +382,129 @@ export default function ClarityWorld({
       <p className="mx-auto mt-5 max-w-2xl text-center text-sm text-soft">{r.clarity.explanation}</p>
 
       <AnimatePresence>{active && <Panel key={active.key} cat={active} r={r} onClose={() => setOpen(null)} />}</AnimatePresence>
+    </section>
+  );
+}
+
+const DISTRICT_TEXT: Record<Category, string> = {
+  confirmed: "Lit buildings: requirements backed by a quote from your request or answers.",
+  unclear: "Half-built frames: mentioned, but too vague or tentative to build from.",
+  missing: "Empty plots: decisions the project needs that nobody has made yet.",
+  conflicts: "Clashing slabs: statements that cannot both be true as written.",
+  risks: "Warning beacons: what could go wrong, and why it matters.",
+  dependencies: "Signposts and bridges: items that have to wait for something else.",
+};
+
+function topItems(r: AnalysisResult, k: Category): string[] {
+  switch (k) {
+    case "confirmed": return r.confirmed.map((c) => c.statement);
+    case "unclear": return r.unclear.map((u) => u.statement);
+    case "missing": return r.missing.map((m) => m.decision);
+    case "conflicts": return r.conflicts.map((c) => c.summary + (c.resolved_by ? " (settled)" : ""));
+    case "risks": return [...r.risks].sort((a, b) => ["high", "medium", "low"].indexOf(a.severity) - ["high", "medium", "low"].indexOf(b.severity)).map((x) => `${x.title} · ${x.severity}`);
+    case "dependencies": {
+      const name = (id: string) => r.confirmed.find((c) => c.id === id)?.statement ?? r.unclear.find((u) => u.id === id)?.statement ?? r.missing.find((m) => m.id === id)?.decision ?? id;
+      return r.dependencies.map((d) => `${name(d.from_id)} ${d.relation} ${name(d.to_id)}`);
+    }
+  }
+}
+
+/**
+ * Clarity World: the analysis as a 3D archipelago (or the illustrated map without WebGL).
+ * Left: the score with an honest explanation, and the selected district's key items.
+ */
+export default function ClarityWorld({
+  r, scene, onOpenBrief, onOpenGraph, onOpenDecisions,
+}: { r: AnalysisResult; scene: Scene; onOpenBrief: () => void; onOpenGraph: () => void; onOpenDecisions: () => void }) {
+  const webgl = useWebGL();
+  const theme = useTheme();
+  const reduce = useReducedMotionPref();
+  const [sel, setSel] = useState<Category | null>(null);
+  const [detail, setDetail] = useState<Category | null>(null);
+  const counts: Record<Category, number> = {
+    confirmed: r.confirmed.length, unclear: r.unclear.length, missing: r.missing.length,
+    conflicts: r.conflicts.length, risks: r.risks.length, dependencies: r.dependencies.length,
+  };
+  const districts = CATS.map((c) => ({ key: c.key, label: c.label, count: counts[c.key], color: c.color }));
+  const open = r.missing.length + r.unclear.length + r.conflicts.filter((c) => !c.resolved_by).length;
+  const cat = CATS.find((c) => c.key === sel);
+  const items = sel ? topItems(r, sel) : [];
+  const active = CATS.find((c) => c.key === detail);
+
+  if (webgl === false) return <ClarityMap2D r={r} scene={scene} onOpenBrief={onOpenBrief} onOpenUniverse={onOpenGraph} onOpenDecisions={onOpenDecisions} />;
+
+  return (
+    <section className="relative mx-auto grid max-w-[1500px] gap-6 px-4 pb-16 md:px-8 lg:grid-cols-[minmax(340px,440px)_1fr]">
+      <div className="relative z-10 flex flex-col gap-5 lg:pt-4">
+        <div>
+          <p className="font-label text-xs font-semibold uppercase tracking-[.18em] text-accent">Clarity World · {SCENE_LABEL[scene]}</p>
+          <h1 className="font-display mt-2 text-balance text-[clamp(2.2rem,4vw,3.6rem)] leading-[1.02] text-ink">{r.project_title}</h1>
+          <p className="mt-3 text-lg leading-relaxed text-soft">{r.objective}</p>
+        </div>
+
+        <div className="glass flex items-center gap-5 rounded-[26px] p-5">
+          <div className="relative grid h-24 w-24 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(var(--accent) ${r.clarity.score * 3.6}deg, var(--line) 0)` }}>
+            <div className="grid h-[78px] w-[78px] place-items-center rounded-full bg-surface-strong">
+              <span className="font-label text-3xl font-bold tabular-nums text-ink">{r.clarity.score}</span>
+            </div>
+          </div>
+          <div>
+            <p className="font-label text-xs font-semibold uppercase tracking-[.14em] text-soft">Clarity score</p>
+            <p className="mt-1 text-[15px] leading-snug text-ink">{r.clarity.confirmed} of {r.clarity.confirmed + r.clarity.unclear + r.clarity.missing + r.clarity.open_conflicts} identified items are confirmed by your own words.</p>
+            <p className="mt-1 text-[13px] leading-snug text-faint">An indicative measure of requirement coverage, not a guarantee of quality or completeness.</p>
+          </div>
+        </div>
+
+        <AnimatePresence mode="wait">
+          {cat ? (
+            <motion.div key={cat.key} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="glass rounded-[26px] p-5" aria-live="polite">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <Glyph k={cat.key} color={cat.color} />
+                  <div><p className="font-display text-2xl text-ink">{cat.label}</p><p className="font-label text-sm text-soft">{counts[cat.key]} {counts[cat.key] === 1 ? "item" : "items"}</p></div>
+                </div>
+                <button onClick={() => setSel(null)} aria-label="Close district" className="rounded-full p-1.5 text-soft hover:bg-accent-soft hover:text-ink"><X size={16} /></button>
+              </div>
+              <p className="mt-3 text-[15px] text-soft">{DISTRICT_TEXT[cat.key]}</p>
+              {items.length ? (
+                <ul className="mt-3 space-y-1.5">{items.slice(0, 3).map((t, i) => <li key={i} className="flex gap-2 text-[15px] text-ink"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: cat.color }} />{t}</li>)}</ul>
+              ) : <p className="mt-3 text-[15px] italic text-faint">Nothing here for this project.</p>}
+              <div className="mt-4 flex flex-wrap gap-2">
+                {items.length > 0 && <button onClick={() => setDetail(cat.key)} className="btn-primary rounded-full px-4 py-2 text-sm font-bold">See {items.length > 3 ? `all ${items.length}` : "details"} with evidence</button>}
+                {(cat.key === "missing" || cat.key === "unclear" || cat.key === "conflicts") && items.length > 0 && <button onClick={onOpenDecisions} className="glass rounded-full px-4 py-2 text-sm font-semibold text-ink">Settle in Decision Quest</button>}
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div key="list" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <p className="mb-2 text-sm text-soft">Select an island to explore it.</p>
+              <div className="grid grid-cols-2 gap-2">
+                {CATS.map((c) => (
+                  <button key={c.key} onClick={() => setSel(c.key)} className="glass flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-transform hover:-translate-y-0.5">
+                    <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: c.color }} />
+                    <span className="text-[15px] font-semibold text-ink">{c.label}</span>
+                    <span className="ml-auto font-label text-[15px] font-bold tabular-nums text-ink">{counts[c.key]}</span>
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <div className="flex flex-wrap gap-2">
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.96 }} onClick={onOpenBrief} className="btn-primary rounded-full px-5 py-3 font-bold">Open the brief</motion.button>
+          {open > 0 && <button onClick={onOpenDecisions} className="glass rounded-full px-5 py-3 font-semibold text-ink">Settle {open} open items</button>}
+          <button onClick={onOpenGraph} className="glass rounded-full px-5 py-3 font-semibold text-ink">Requirement Graph</button>
+        </div>
+      </div>
+
+      <div className="relative order-first h-[52vh] min-h-[360px] lg:order-none lg:h-[calc(100dvh-140px)]">
+        {webgl && theme && (
+          <ClarityWorld3D districts={districts} score={r.clarity.score} selected={sel} onSelect={setSel} theme={theme} reduce={reduce} compact={typeof window !== "undefined" && window.innerWidth < 768} />
+        )}
+        <p className="pointer-events-none absolute bottom-2 right-3 font-label text-xs text-faint">Drag to turn · select an island</p>
+      </div>
+
+      <AnimatePresence>{active && <Panel key={active.key} cat={active} r={r} onClose={() => setDetail(null)} />}</AnimatePresence>
     </section>
   );
 }

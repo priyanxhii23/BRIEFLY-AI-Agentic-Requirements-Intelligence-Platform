@@ -12,6 +12,8 @@ export type BriefItem = {
   evidence?: Evidence[];
   done?: boolean;
   priority?: string;
+  phase?: string; // Deliverable Builder: Plan, Design, Build, Test, Launch
+  reqs?: string[]; // Deliverable Builder: confirmed requirement ids this delivers
 };
 
 export type SectionKey =

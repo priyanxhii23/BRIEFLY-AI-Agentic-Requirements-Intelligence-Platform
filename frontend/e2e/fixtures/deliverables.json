@@ -1,0 +1,44 @@
+{
+ "deliverables": [
+  {
+   "title": "Hackathon brief and judging rubric",
+   "phase": "Plan",
+   "priority": "High",
+   "requirement_ids": [
+    "R3"
+   ]
+  },
+  {
+   "title": "Workshop schedule and speaker list",
+   "phase": "Design",
+   "priority": "Medium",
+   "requirement_ids": [
+    "R3"
+   ]
+  },
+  {
+   "title": "Venue floor plan for auditorium and ground",
+   "phase": "Design",
+   "priority": "High",
+   "requirement_ids": [
+    "R7"
+   ]
+  },
+  {
+   "title": "Budget sheet under $5,000",
+   "phase": "Plan",
+   "priority": "High",
+   "requirement_ids": [
+    "R4"
+   ]
+  },
+  {
+   "title": "Cultural night run sheet",
+   "phase": "Launch",
+   "priority": "Medium",
+   "requirement_ids": [
+    "R3"
+   ]
+  }
+ ]
+}

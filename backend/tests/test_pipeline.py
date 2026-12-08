@@ -22,6 +22,7 @@ from app.agents.decisions import DecisionOptionSet, DecisionOptionsOut  # noqa: 
 from app.agents.extraction import ExtractedRequirement, ExtractionOutput  # noqa: E402
 from app.agents.intent import IntentOutput  # noqa: E402
 from app.agents.risk import DependencyOut, RiskOut, RiskOutput  # noqa: E402
+from app.agents.scope import DeliverableOut, DeliverableSet, ScopeVerdictOut  # noqa: E402
 from app.evidence import verify  # noqa: E402
 from app.models import Evidence, PreliminaryAnalysis  # noqa: E402
 from app.text import segment_request  # noqa: E402
@@ -89,6 +90,12 @@ class ScriptedLLM:
             DecisionOptionSet: DecisionOptionSet(items=[
                 DecisionOptionsOut(id="M2", options=["Bank payment gateway", "UPI aggregator", "Other", "Payment service"]),
                 DecisionOptionsOut(id="ZZ", options=["ignored"]),
+            ]),
+            ScopeVerdictOut: ScopeVerdictOut(verdict="related", related_ids=["R1", "NOPE"], impact="Small.", reason="Refines ordering."),
+            DeliverableSet: DeliverableSet(deliverables=[
+                DeliverableOut(title="Cake ordering flow", phase="Build", priority="High", requirement_ids=["R1", "R9"]),
+                DeliverableOut(title="Invented thing", phase="Plan", priority="Low", requirement_ids=["ZZ"]),
+                DeliverableOut(title="cake ordering flow", phase="Test", priority="Low", requirement_ids=["R1"]),
             ]),
             FollowUpOutput: FollowUpOutput(
                 follow_up_questions=[FollowUpOut(question="Which payment gateway?", why="Blocks UPI", priority="P1",
@@ -217,7 +224,7 @@ def test_missing_api_key_gives_clear_error(monkeypatch):
     with TestClient(app) as c:
         r = c.post("/api/clarify", json={"request": REQUEST})
         assert r.status_code == 503
-        assert "ANTHROPIC_API_KEY" in r.json()["detail"]
+        assert "LLM_API_KEY" in r.json()["detail"]
         assert c.get("/api/health").json()["llm_configured"] is False
 
 
@@ -229,8 +236,36 @@ def test_scene_classifier_prefers_business_domain():
     from app.scene import classify
     assert classify("bakery website", REQUEST) == "restaurant"
     assert classify("college fest", "tech fest for 1,500 students") == "campus"
+    assert classify("event", "We are organising a college technology festival in March with a hackathon") == "campus"
     assert classify("vendor onboarding", "onboard a new packaging vendor") == "supply"
+    assert classify("", "Launch campaign for our new cold-brew coffee") == "marketing"
+    assert classify("", "A telemedicine app so patients can book a doctor") == "healthcare"
+    assert classify("", "A travel planning platform with itineraries and hotel booking") == "travel"
+    assert classify("", "An online store for handmade jewellery with cart and checkout") == "retail"
+    assert classify("", "Product launch for our new smart water bottle") == "product"
     assert classify("community garden", "shared garden plots") == "general"
+
+
+def test_scope_check_drops_unknown_ids(client):
+    r = client.post("/api/scope-check", json={"request": REQUEST, "addition": "Photo upload for cake designs",
+                                              "scope": [{"id": "R1", "text": "Custom cake ordering online", "status": "confirmed"}]})
+    assert r.status_code == 200, r.text
+    assert r.json()["verdict"] == "related" and r.json()["related_ids"] == ["R1"]
+
+
+def test_scope_check_overlap_without_ids_becomes_new(client):
+    from app.main import app
+    app.state.llm.outputs[ScopeVerdictOut] = ScopeVerdictOut(verdict="already_covered", related_ids=["ZZ"], impact="i", reason="r")
+    r = client.post("/api/scope-check", json={"request": REQUEST, "addition": "A mobile app", "scope": []})
+    assert r.json()["verdict"] == "new" and r.json()["related_ids"] == []
+
+
+def test_deliverables_must_cite_confirmed_requirements(client):
+    r = client.post("/api/deliverables", json={"request": REQUEST, "requirements": [{"id": "R1", "statement": "Custom cake ordering online"}]})
+    assert r.status_code == 200, r.text
+    d = r.json()["deliverables"]
+    assert [x["title"] for x in d] == ["Cake ordering flow"] and d[0]["requirement_ids"] == ["R1"]
+    assert client.post("/api/deliverables", json={"request": REQUEST, "requirements": []}).status_code == 422
 
 
 def test_clarify_and_analysis_report_scene(client):
@@ -260,3 +295,16 @@ def test_resolved_decision_answers_become_evidence(client):
                 events.append(json.loads(line[6:]))
     res = events[-1]["data"]
     assert [a["text"] for a in res["answers"]] == ["Pickup only", "Bank payment gateway"]
+
+
+def test_llm_api_key_and_env_local_are_read(tmp_path):
+    """LLM_API_KEY works as the provider-neutral key; real environment variables win over files."""
+    import os
+    import subprocess
+    import sys
+    code = ("from app.config import settings, llm_credentials_present;"
+            "print(settings.provider, settings.gemini_api_key, llm_credentials_present())")
+    env = {k: v for k, v in os.environ.items() if not k.endswith("API_KEY") and k != "BRIEFLY_PROVIDER"}
+    env["LLM_API_KEY"] = "test-key-123"
+    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, cwd=os.path.dirname(os.path.dirname(__file__)))
+    assert out.stdout.split() == ["gemini", "test-key-123", "True"], out.stderr

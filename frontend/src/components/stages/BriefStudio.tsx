@@ -53,9 +53,12 @@ function AutoText({ value, onChange, className, label, placeholder }: { value: s
 }
 
 export default function BriefStudio({
-  result, doc, onChange, onReanalyse, onEarn,
-}: { result: AnalysisResult; doc: BriefDoc; onChange: (d: BriefDoc) => void; onReanalyse: () => void; onEarn: () => void }) {
+  result, doc, onChange, onReanalyse, onEarn, onCheckScope,
+}: { result: AnalysisResult; doc: BriefDoc; onChange: (d: BriefDoc) => void; onReanalyse: () => void; onEarn: () => void; onCheckScope: (text: string) => void }) {
   const [toast, setToast] = useState<string | null>(null);
+  // Progressive disclosure: explanations are tucked away until a section is expanded.
+  const [openSec, setOpenSec] = useState<Set<SectionKey>>(() => new Set());
+  const toggleSec = (k: SectionKey) => setOpenSec((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [confirmRerun, setConfirmRerun] = useState(false);
   useEffect(() => {
     if (!toast) return;
@@ -83,7 +86,7 @@ export default function BriefStudio({
   const doneCount = deliverables.filter((d) => d.done).length;
 
   return (
-    <section className="relative mx-auto max-w-4xl px-4 pb-32 pt-2 md:px-6">
+    <section className="relative mx-auto max-w-5xl px-4 pb-24 pt-2 md:px-6">
       <div className="sticky top-3 z-30 mb-6 flex flex-wrap items-center justify-between gap-2 rounded-full glass px-3 py-2">
         <p className="flex items-center gap-2 pl-2 text-sm font-semibold text-ink">Brief Studio <span className="hidden font-normal text-faint sm:inline">Edits save automatically</span></p>
         <div className="flex flex-wrap gap-1.5">
@@ -123,7 +126,7 @@ export default function BriefStudio({
               <h2 className="font-display text-2xl text-ink">Project overview</h2>
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${PROV.ai.cls}`}>AI summary</span>
             </div>
-            <AutoText label="Project overview" value={doc.overview} onChange={(v) => edit({ ...doc, overview: v }, "overview")} className="text-[1.15rem] leading-relaxed text-soft first-letter:font-display first-letter:float-left first-letter:mr-2 first-letter:text-6xl first-letter:leading-[.8] first-letter:text-accent" />
+            <AutoText label="Project overview" value={doc.overview} onChange={(v) => edit({ ...doc, overview: v }, "overview")} className="text-[1.25rem] leading-relaxed text-soft first-letter:font-display first-letter:float-left first-letter:mr-2 first-letter:text-6xl first-letter:leading-[.8] first-letter:text-accent" />
           </div>
         </header>
 
@@ -131,7 +134,7 @@ export default function BriefStudio({
           <div>
             <h2 className="font-display text-2xl text-ink">Original request</h2>
             <p className="mt-1 text-xs text-faint">Preserved exactly as you wrote it.</p>
-            <div className="mt-3 space-y-1.5 text-sm leading-relaxed text-soft">
+            <div className="mt-3 space-y-2 text-[15px] leading-relaxed text-soft">
               {result.sentences.map((s) => (
                 <p key={s.id}><span className="mr-2 text-xs font-bold text-accent">{s.id}</span>{s.text}</p>
               ))}
@@ -140,7 +143,7 @@ export default function BriefStudio({
           <div>
             <h2 className="font-display text-2xl text-ink">Your answers</h2>
             <p className="mt-1 text-xs text-faint">Your explicit choices count as evidence.</p>
-            <dl className="mt-3 space-y-2.5 text-sm">
+            <dl className="mt-3 space-y-3 text-[15px]">
               {result.answers.map((a) => (
                 <div key={a.id}><dt className="text-soft"><span className="mr-2 text-xs font-bold text-accent">{a.id}</span>{a.question}</dt><dd className="font-semibold text-ink">{a.text}</dd></div>
               ))}
@@ -160,9 +163,14 @@ export default function BriefStudio({
                     {SECTION_META[k].title}
                     <span className="text-base text-faint">{k === "deliverables" ? `${doneCount}/${items.length}` : items.length}</span>
                   </h2>
-                  <p className="mt-1 text-sm text-soft">{SECTION_META[k].blurb}</p>
+                  <p className="mt-1 text-[15px] text-soft">{SECTION_META[k].blurb}</p>
                 </div>
                 <div className="flex gap-1">
+                  {items.some((it) => it.note || (it.evidence?.length && k !== "confirmed")) && k !== "deliverables" && (
+                    <button onClick={() => toggleSec(k)} aria-expanded={openSec.has(k)} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-soft hover:bg-accent-soft hover:text-ink">
+                      {openSec.has(k) ? "Hide details" : "Show details"}
+                    </button>
+                  )}
                   <button onClick={() => copySection(k)} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-soft hover:bg-accent-soft hover:text-ink" aria-label={`Copy ${SECTION_META[k].title}`}><Copy size={13} aria-hidden /> Copy</button>
                   <button
                     onClick={() => setItems(k, [...items, { key: newKey(), text: "", provenance: "user", done: false, priority: k === "questions" ? "P2" : undefined }])}
@@ -200,12 +208,15 @@ export default function BriefStudio({
                           </select>
                         )}
                         <div className="min-w-0 flex-1">
-                          <AutoText label={`${SECTION_META[k].title} item`} value={it.text} onChange={(v) => patch(k, it.key, { text: v })} placeholder="Write an item" className={`font-semibold text-ink ${it.done ? "line-through opacity-60" : ""}`} />
-                          {it.note !== undefined && k !== "deliverables" && (
-                            <AutoText label="Details" value={it.note} onChange={(v) => patch(k, it.key, { note: v })} className="mt-0.5 text-sm leading-relaxed text-soft" />
+                          <AutoText label={`${SECTION_META[k].title} item`} value={it.text} onChange={(v) => patch(k, it.key, { text: v })} placeholder="Write an item" className={`text-[17px] font-semibold leading-snug text-ink ${it.done ? "line-through opacity-60" : ""}`} />
+                          {it.note !== undefined && k !== "deliverables" && openSec.has(k) && (
+                            <AutoText label="Details" value={it.note} onChange={(v) => patch(k, it.key, { note: v })} className="mt-1 text-[15px] leading-relaxed text-soft" />
                           )}
-                          {it.evidence?.filter((e) => e.verified).map((e, i) => (
-                            <p key={i} className="mt-1.5 text-sm text-soft">
+                          {k === "confirmed" && !it.ref && it.text.trim().length > 2 && (
+                            <button onClick={() => onCheckScope(it.text)} className="mt-1 text-xs font-semibold text-accent hover:underline">Check this addition with Scope Guard</button>
+                          )}
+                          {(k === "confirmed" || openSec.has(k)) && it.evidence?.filter((e) => e.verified).map((e, i) => (
+                            <p key={i} className="mt-1.5 text-[15px] text-soft">
                               <span className="mr-1.5 rounded bg-[color-mix(in_srgb,var(--prop-1)_70%,transparent)] px-1 text-xs font-bold text-[#29283d]">{e.unit_id}</span>
                               &ldquo;{e.quote}&rdquo;
                             </p>

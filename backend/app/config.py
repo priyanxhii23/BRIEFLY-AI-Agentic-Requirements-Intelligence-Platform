@@ -1,4 +1,9 @@
-"""Runtime configuration, read once from environment variables (.env supported)."""
+"""Runtime configuration, read once from environment variables.
+
+Local files are supported: backend/.env.local (preferred) and backend/.env. Both are git-ignored.
+LLM_API_KEY is a provider-neutral name for the key: it is used by whichever provider is active
+(Gemini by default). Provider-specific names (GEMINI_API_KEY, ANTHROPIC_API_KEY) still work.
+"""
 from __future__ import annotations
 
 import os
@@ -8,6 +13,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+# Real environment variables win; then .env.local; then .env (load_dotenv never overrides).
+load_dotenv(BACKEND_DIR / ".env.local")
 load_dotenv(BACKEND_DIR / ".env")
 
 VALID_EFFORTS = {"low", "medium", "high", "xhigh", "max"}
@@ -23,9 +30,13 @@ def _provider() -> str:
     if explicit in {"gemini", "anthropic"}:
         return explicit
     # Auto-detect: prefer whichever key is present, Gemini first (it has a free tier).
-    if os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"):
+    if os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or os.getenv("LLM_API_KEY"):
         return "gemini"
     return "anthropic"
+
+
+def _neutral_key() -> str:
+    return os.getenv("LLM_API_KEY", "").strip()
 
 
 @dataclass(frozen=True)
@@ -33,7 +44,7 @@ class Settings:
     provider: str = field(default_factory=_provider)
     model: str = field(default_factory=lambda: os.getenv("BRIEFLY_MODEL", "claude-opus-5-5"))
     effort: str = field(default_factory=lambda: os.getenv("BRIEFLY_EFFORT", "low"))
-    gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "")
+    gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or _neutral_key())
     gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest"))
     cors_origins: list[str] = field(default_factory=_origins)
     chroma_dir: Path = field(
@@ -49,6 +60,10 @@ class Settings:
 
 
 settings = Settings()
+
+# The Anthropic SDK reads ANTHROPIC_API_KEY itself; let LLM_API_KEY feed it when Claude is selected.
+if settings.provider == "anthropic" and _neutral_key() and not os.getenv("ANTHROPIC_API_KEY"):
+    os.environ["ANTHROPIC_API_KEY"] = _neutral_key()
 
 
 def llm_credentials_present() -> bool:

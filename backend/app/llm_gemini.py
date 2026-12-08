@@ -86,7 +86,7 @@ class GeminiLLM:
         message = str(getattr(exc, "message", "") or exc)
         if code in (401, 403) or "API_KEY_INVALID" in message or "API key not valid" in message:
             err = LLMAuthError()
-            err.user_message = "The server's Gemini API key was rejected. Check GEMINI_API_KEY."
+            err.user_message = "The server's Gemini API key was rejected. Check LLM_API_KEY (or GEMINI_API_KEY) in backend/.env.local."
             return err
         if code == 429:
             return LLMRateLimited()

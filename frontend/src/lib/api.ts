@@ -100,3 +100,27 @@ export async function decisionOptions(
   if (!res.ok) throw new ApiError(await readError(res));
   return (await res.json()).options ?? {};
 }
+
+async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw networkError();
+  }
+  if (!res.ok) throw new ApiError(await readError(res));
+  return res.json();
+}
+
+export type ScopeVerdict = { verdict: "already_covered" | "related" | "new" | "scope_expanding"; related_ids: string[]; impact: string; reason: string };
+
+/** Scope Guard: how a proposed addition relates to the current scope. The user decides what to do. */
+export const scopeCheck = (request: string, scope: { id: string; text: string; status: string }[], addition: string, signal?: AbortSignal) =>
+  postJson<ScopeVerdict>("/api/scope-check", { request, scope, addition }, signal);
+
+export type BuiltDeliverable = { title: string; phase: "Plan" | "Design" | "Build" | "Test" | "Launch"; priority: "High" | "Medium" | "Low"; requirement_ids: string[] };
+
+/** Deliverable Builder: deliverables grounded in confirmed requirement ids. */
+export const buildDeliverables = (request: string, requirements: { id: string; statement: string }[], signal?: AbortSignal) =>
+  postJson<{ deliverables: BuiltDeliverable[] }>("/api/deliverables", { request, requirements }, signal).then((r) => r.deliverables);

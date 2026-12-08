@@ -1,18 +1,24 @@
 {
  "options": {
   "M1": [
-   "Bank payment gateway",
-   "UPI aggregator",
-   "Payment service provider"
+   "Prizes 40%, food 40%, other 20%",
+   "Venue and production first",
+   "Equal thirds"
   ],
   "M2": [
-   "Bank payment gateway",
-   "UPI aggregator"
+   "Main auditorium plus sports ground",
+   "Two lecture halls and the lawn",
+   "Rent an external hall"
   ],
   "M3": [
-   "Bank payment gateway",
-   "UPI aggregator",
-   "Payment service provider"
+   "Move indoors to the gym",
+   "Rent a large tent",
+   "Reschedule within the week"
+  ],
+  "M4": [
+   "Student council and campus security",
+   "Hire event security",
+   "Faculty committee approves"
   ]
  }
 }

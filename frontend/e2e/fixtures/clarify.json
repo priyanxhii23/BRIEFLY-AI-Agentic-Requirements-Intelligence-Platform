@@ -1,138 +1,150 @@
 {
  "preliminary": {
-  "objective": "Online cake ordering for three bakeries",
-  "project_type": "bakery website",
+  "objective": "Run a March technology festival for about 1,500 students",
+  "project_type": "college technology festival",
   "explicit_requirements": [
-   "online ordering"
+   "hackathon",
+   "workshops",
+   "cultural night"
   ],
   "vague_expressions": [
-   "modern"
+   "some interested sponsors"
   ],
   "missing_decisions": [
-   "payment gateway"
+   "venue",
+   "registration"
   ],
   "possible_contradictions": [
-   "pickup vs delivery"
+   "1,500 students on under $5,000"
   ],
   "needs_clarification": [
-   "fulfilment"
+   "venue"
   ]
  },
  "questions": [
   {
    "id": "Q1",
-   "question": "At launch, how will customers get their cakes?",
-   "why": "This decides whether delivery tracking is in scope.",
+   "question": "Where should the main events take place?",
+   "why": "No venue is booked, and the hackathon and cultural night need different spaces.",
    "options": [
-    "Pickup only",
-    "Delivery only",
-    "Both pickup and delivery",
+    "Campus auditorium and halls",
+    "Outdoor grounds",
+    "Both campus and outdoor spaces",
     "Not decided yet"
    ],
-   "allow_other": false,
-   "addresses": "pickup vs delivery"
+   "allow_other": true,
+   "addresses": "x"
   },
   {
    "id": "Q2",
-   "question": "Who will process online payments?",
-   "why": "UPI payments cannot be built until a provider is chosen.",
+   "question": "How will students register?",
+   "why": "1,500 people need a clear way to sign up and check in.",
    "options": [
-    "Our bank's payment gateway",
-    "A payment service like a UPI aggregator",
+    "Free online registration",
+    "Paid tickets",
+    "Free for students, paid for outsiders",
     "Not decided yet"
    ],
    "allow_other": true,
-   "addresses": "payment gateway"
+   "addresses": "x"
   },
   {
    "id": "Q3",
-   "question": "Should customers need an account to order?",
-   "why": "It changes the checkout flow and what data you store.",
+   "question": "How should the budget be split?",
+   "why": "Under $5,000 has to cover venue, food, prizes and production.",
    "options": [
-    "Guest checkout",
-    "Account required",
-    "Optional account"
-   ],
-   "allow_other": false,
-   "addresses": "accounts"
-  },
-  {
-   "id": "Q4",
-   "question": "When should the loyalty programme start?",
-   "why": "Your request says 'maybe', so its scope is open.",
-   "options": [
-    "At launch",
-    "In a later phase",
-    "Not needed",
-    "Not decided yet"
-   ],
-   "allow_other": false,
-   "addresses": "loyalty"
-  },
-  {
-   "id": "Q5",
-   "question": "How should staff hear about new orders?",
-   "why": "Orders need someone to act on them quickly.",
-   "options": [
-    "WhatsApp message",
-    "Email",
-    "A dashboard with alerts",
+    "Mostly prizes and food",
+    "Mostly venue and production",
+    "Equal split",
     "Not decided yet"
    ],
    "allow_other": true,
-   "addresses": "notifications"
+   "addresses": "x"
+  },
+  {
+   "id": "Q4",
+   "question": "What happens if sponsors don't commit?",
+   "why": "Sponsor interest is not yet money in hand.",
+   "options": [
+    "Scale the festival down",
+    "Charge a small entry fee",
+    "Ask the college for funds",
+    "Not decided yet"
+   ],
+   "allow_other": true,
+   "addresses": "x"
+  },
+  {
+   "id": "Q5",
+   "question": "Who runs the cultural night?",
+   "why": "It needs an owner for performers, sound and safety.",
+   "options": [
+    "Student cultural committee",
+    "An external event company",
+    "Faculty coordinators",
+    "Not decided yet"
+   ],
+   "allow_other": true,
+   "addresses": "x"
   }
  ],
  "sentences": [
   {
    "id": "S1",
    "kind": "request",
-   "text": "We run three bakeries and need a modern website.",
+   "text": "We are organising a college technology festival in March for approximately 1,500 students.",
    "start": 0,
-   "end": 48,
+   "end": 90,
    "question": null
   },
   {
    "id": "S2",
    "kind": "request",
-   "text": "Customers should be able to order custom cakes online and pay through UPI.",
-   "start": 49,
-   "end": 123,
+   "text": "It should include a hackathon, workshops and a cultural night.",
+   "start": 91,
+   "end": 153,
    "question": null
   },
   {
    "id": "S3",
    "kind": "request",
-   "text": "Orders are pickup-only for now, but customers should also track their delivery.",
-   "start": 124,
-   "end": 203,
+   "text": "We have some interested sponsors, but no venue has been booked yet.",
+   "start": 154,
+   "end": 221,
    "question": null
   },
   {
    "id": "S4",
    "kind": "request",
-   "text": "Maybe we should add a loyalty programme.",
-   "start": 204,
-   "end": 244,
+   "text": "We are considering a combination of campus and outdoor spaces.",
+   "start": 222,
+   "end": 284,
    "question": null
   },
   {
    "id": "S5",
    "kind": "request",
-   "text": "Our staff should be able to update prices.",
-   "start": 245,
-   "end": 287,
+   "text": "The budget is under $5,000.",
+   "start": 285,
+   "end": 312,
    "question": null
   }
  ],
  "knowledge_used": [
   {
-   "id": "website-01",
-   "domain": "website",
-   "category": "Checklist: commerce",
-   "text": "Payment gateway or payment service provider.",
-   "score": 0.6
+   "id": "event-03",
+   "domain": "event",
+   "category": "Checklist: venue",
+   "text": "Venue booking with a backup for outdoor sessions.",
+   "score": 0.71
+  },
+  {
+   "id": "event-07",
+   "domain": "event",
+   "category": "Checklist: safety",
+   "text": "Crowd safety, first aid and permissions for large gatherings.",
+   "score": 0.64
   }
  ],
- "scene": "restaurant"
+ "scene": "campus"
 }

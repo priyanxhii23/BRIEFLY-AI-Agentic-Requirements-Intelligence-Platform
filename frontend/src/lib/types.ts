@@ -1,5 +1,5 @@
 // Mirrors backend/app/models.py
-export type Scene = "restaurant" | "campus" | "event" | "supply" | "marketing" | "software" | "general";
+export type Scene = "restaurant" | "campus" | "event" | "supply" | "marketing" | "product" | "software" | "travel" | "healthcare" | "retail" | "general";
 export type EvidenceUnit = { id: string; kind: "request" | "answer"; text: string; start?: number | null; end?: number | null; question?: string | null };
 export type Evidence = { unit_id: string; quote: string; verified: boolean; match: string };
 export type MCQ = { id: string; question: string; why: string; options: string[]; allow_other: boolean; addresses: string };

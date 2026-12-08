@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Manrope } from "next/font/google";
+import { Fraunces, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import "@xyflow/react/dist/style.css";
 import "./globals.css";
 
-const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif" });
-const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
+// Editorial serif for headings, a clean sans for reading, a technical grotesk for labels and numbers.
+const serif = Fraunces({ subsets: ["latin"], style: ["normal", "italic"], axes: ["opsz", "SOFT"], variable: "--font-serif" });
+const body = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-body" });
+const label = Space_Grotesk({ subsets: ["latin"], variable: "--font-label" });
 
 export const metadata: Metadata = {
   title: "BRIEFLY AI: Clarity before code",
@@ -24,7 +26,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem('briefly-theme')
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${serif.variable} ${manrope.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${serif.variable} ${body.variable} ${label.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

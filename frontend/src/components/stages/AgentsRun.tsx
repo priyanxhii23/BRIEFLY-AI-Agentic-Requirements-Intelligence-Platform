@@ -1,10 +1,15 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import dynamic from "next/dynamic";
+import { useState } from "react";
+import { useReducedMotionPref, useTheme, useWebGL } from "@/lib/theme";
 import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import type { AgentKey, AgentStatus } from "@/lib/types";
 import type { ReactNode } from "react";
 import Brie from "../world/Brie";
+
+const Council3D = dynamic(() => import("../three/Council3D"), { ssr: false });
 
 export type AgentState = Record<AgentKey, { status: AgentStatus; summary: string }>;
 
@@ -72,12 +77,11 @@ function StatusIcon({ s }: { s: AgentStatus }) {
 
 const label: Record<AgentStatus, string> = { waiting: "Waiting", running: "Working", done: "Done", failed: "Failed", skipped: "Not needed" };
 
-export default function AgentsRun({ agents, error, onRetry, onBack }: { agents: AgentState; error: string | null; onRetry: () => void; onBack: () => void }) {
+/** 2D council, used when WebGL is unavailable. */
+function CouncilSvg({ agents }: { agents: AgentState }) {
   const finished = AGENT_INFO.filter((a) => ["done", "skipped", "failed"].includes(agents[a.key].status)).length;
   const coreActive = agents.validator.status === "running" || agents.rag.status === "running";
   return (
-    <section className="relative mx-auto flex min-h-[calc(100dvh-88px)] max-w-6xl flex-col items-center justify-center gap-10 px-6 pb-16 lg:flex-row lg:items-center">
-      <div className="relative w-full max-w-[440px] shrink-0">
         <svg viewBox="0 0 440 440" className="w-full overflow-visible" aria-hidden>
           <circle cx="220" cy="220" r={R} fill="none" stroke="var(--line)" strokeWidth="1.5" strokeDasharray="3 8" />
           {AGENT_INFO.map((a, i) => {
@@ -113,48 +117,92 @@ export default function AgentsRun({ agents, error, onRetry, onBack }: { agents: 
             );
           })}
         </svg>
-      </div>
+  );
+}
 
-      <div className="w-full max-w-xl">
-        <h1 className="font-display text-balance text-[clamp(1.9rem,4vw,3rem)] font-light leading-tight text-ink">
-          {error ? "The analysis stopped." : finished === 6 && agents.validator.status === "done" ? "Your brief is ready." : "Your agent council is at work."}
-        </h1>
-        <p className="mt-3 text-soft">
-          {agents.rag.summary || "Each agent has one job. The orchestrator combines their findings, and code checks every quote against your own words."}
-        </p>
+/** One honest sentence for what is happening right now, derived from the real agent events. */
+export function stageLine(agents: AgentState, error: string | null): string {
+  if (error) return "The analysis stopped.";
+  const run = (k: AgentKey) => agents[k].status === "running";
+  if (agents.validator.status === "done") return "Your brief is ready.";
+  if (run("validator")) return "Checking every quote against your own words.";
+  if (run("clarification")) return "Preparing the questions that will make your brief stronger.";
+  if (run("contradiction") || run("risk")) return "Connecting the moving pieces.";
+  if (run("extraction") || run("ambiguity")) return "Separating what you've decided from what is still open.";
+  if (run("intent")) return "We're getting to know your idea.";
+  if (run("rag")) return "Finding the details that matter.";
+  return "Gathering your agent council.";
+}
+
+export default function AgentsRun({ agents, error, onRetry, onBack, backLabel = "Back to the questions" }: { agents: AgentState; error: string | null; onRetry: () => void; onBack: () => void; backLabel?: string }) {
+  const webgl = useWebGL();
+  const theme = useTheme();
+  const reduce = useReducedMotionPref();
+  const [sel, setSel] = useState<AgentKey | null>(null);
+  const finished = AGENT_INFO.filter((a) => ["done", "skipped", "failed"].includes(agents[a.key].status)).length;
+  const selInfo = AGENT_INFO.find((a) => a.key === sel);
+  return (
+    <section className="relative mx-auto grid min-h-[calc(100dvh-96px)] max-w-[1500px] items-center gap-6 px-4 pb-12 md:px-8 lg:grid-cols-[minmax(340px,520px)_1fr]">
+      <div className="relative z-10 order-2 lg:order-1">
+        <p className="font-label text-xs font-semibold uppercase tracking-[.18em] text-accent">Agent council · {finished} of 6 finished</p>
+        <AnimatePresence mode="wait">
+          <motion.h1 key={stageLine(agents, error)} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
+            className="font-display mt-3 text-balance text-[clamp(2.2rem,4vw,3.6rem)] leading-[1.02] text-ink" aria-live="polite">
+            {stageLine(agents, error)}
+          </motion.h1>
+        </AnimatePresence>
         {error ? (
-          <div role="alert" className="mt-6 rounded-2xl border border-[var(--st-missing)]/40 bg-[var(--st-missing)]/10 p-5">
-            <p className="text-ink">{error}</p>
+          <div role="alert" className="mt-6 rounded-2xl border border-[var(--st-missing)]/40 bg-[color-mix(in_srgb,var(--st-missing)_12%,transparent)] p-5">
+            <p className="text-[15px] text-ink">{error}</p>
             <div className="mt-4 flex gap-3">
               <button onClick={onRetry} className="btn-primary rounded-full px-5 py-2.5 font-bold">Try again</button>
-              <button onClick={onBack} className="rounded-full px-5 py-2.5 font-semibold text-soft hover:text-ink">Back to the questions</button>
+              <button onClick={onBack} className="rounded-full px-5 py-2.5 font-semibold text-soft hover:text-ink">{backLabel}</button>
             </div>
           </div>
         ) : (
-          <ol className="mt-7 space-y-2.5" aria-live="polite">
-            {AGENT_INFO.map((a, i) => {
-              const st = agents[a.key];
-              return (
-                <motion.li key={a.key} layout className={`glass flex items-start gap-4 rounded-2xl px-4 py-3 transition-opacity ${st.status === "waiting" ? "opacity-60" : ""}`}>
-                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold text-[#29283d]" style={{ background: a.color }}>{i + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center justify-between gap-3">
-                      <span className="font-semibold text-ink">{a.name} <span className="font-normal text-faint">· {a.persona}</span></span>
-                      <span className="flex items-center gap-1.5 text-xs font-semibold text-soft"><StatusIcon s={st.status} />{label[st.status]}</span>
-                    </span>
-                    <span className="block text-sm text-soft">{st.status === "waiting" || !st.summary ? a.task : st.summary}</span>
-                  </span>
-                </motion.li>
-              );
-            })}
-          </ol>
+          <>
+            <ol className="mt-6 grid grid-cols-2 gap-2" aria-label="Agent status">
+              {AGENT_INFO.map((a) => {
+                const st = agents[a.key].status;
+                return (
+                  <li key={a.key}>
+                    <button onClick={() => setSel(sel === a.key ? null : a.key)} aria-pressed={sel === a.key}
+                      className={`glass flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-opacity ${st === "waiting" ? "opacity-60" : ""} ${sel === a.key ? "ring-2 ring-[var(--accent)]" : ""}`}>
+                      <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: a.color }} />
+                      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{a.persona}</span>
+                      <span className="flex items-center gap-1 font-label text-xs text-soft"><StatusIcon s={st} />{label[st]}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            <AnimatePresence mode="wait">
+              {selInfo ? (
+                <motion.div key={selInfo.key} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="glass mt-4 rounded-[22px] p-5">
+                  <p className="font-display text-2xl text-ink">{selInfo.name}</p>
+                  <p className="mt-1 text-[15px] text-soft">{selInfo.task}</p>
+                  <p className="mt-3 flex items-center gap-2 text-[15px] text-ink"><StatusIcon s={agents[selInfo.key].status} />{agents[selInfo.key].summary || label[agents[selInfo.key].status]}</p>
+                </motion.div>
+              ) : (
+                <motion.p key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-4 text-[15px] text-soft">
+                  Select an agent to see its job and what it found. {agents.rag.summary && <span className="block text-faint">Knowledge base: {agents.rag.summary}</span>}
+                </motion.p>
+              )}
+            </AnimatePresence>
+            <p className="mt-4 flex items-center gap-2 text-sm text-faint">
+              <StatusIcon s={agents.validator.status} /> Evidence validator: {agents.validator.summary || "checks every quote once the agents finish"}
+            </p>
+          </>
         )}
-        {!error && (
-          <p className="mt-4 flex items-center gap-2 text-sm text-faint">
-            <StatusIcon s={agents.validator.status} />
-            Evidence validator: {agents.validator.summary || "verifies every quote once the agents finish"}
-          </p>
-        )}
+      </div>
+      <div className="relative order-1 h-[46vh] min-h-[340px] lg:order-2 lg:h-[calc(100dvh-140px)]">
+        {webgl && theme ? (
+          <Council3D agents={AGENT_INFO.map((a) => ({ key: a.key, persona: a.persona, status: agents[a.key].status }))}
+            orchestrating={agents.validator.status === "running" || agents.rag.status === "running"} finishedAll={agents.validator.status === "done"}
+            selected={sel} onSelect={(k) => setSel(sel === k ? null : k)} theme={theme} reduce={reduce} compact={typeof window !== "undefined" && window.innerWidth < 768} />
+        ) : webgl === false ? (
+          <div className="mx-auto w-full max-w-[460px]"><CouncilSvg agents={agents} /></div>
+        ) : null}
       </div>
     </section>
   );

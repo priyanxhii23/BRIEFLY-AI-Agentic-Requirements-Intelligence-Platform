@@ -12,11 +12,11 @@ import type { AnalysisResult, GraphEdge, GraphNode } from "@/lib/types";
 type Kind = GraphNode["kind"];
 const KIND: Record<Kind, { label: string; color: string; ring: number; size: number }> = {
   objective: { label: "Project core", color: "var(--accent)", ring: 0, size: 150 },
-  confirmed: { label: "Confirmed", color: "var(--st-confirmed)", ring: 300, size: 46 },
-  unclear: { label: "Unclear", color: "var(--st-unclear)", ring: 470, size: 40 },
-  conflict: { label: "Conflict", color: "var(--st-conflicts)", ring: 470, size: 42 },
-  missing: { label: "Missing decision", color: "var(--st-missing)", ring: 620, size: 40 },
-  risk: { label: "Risk", color: "var(--st-risks)", ring: 760, size: 44 },
+  confirmed: { label: "Confirmed", color: "var(--st-confirmed)", ring: 230, size: 48 },
+  unclear: { label: "Unclear", color: "var(--st-unclear)", ring: 360, size: 42 },
+  conflict: { label: "Conflict", color: "var(--st-conflicts)", ring: 360, size: 44 },
+  missing: { label: "Missing decision", color: "var(--st-missing)", ring: 480, size: 42 },
+  risk: { label: "Risk", color: "var(--st-risks)", ring: 590, size: 46 },
 };
 const FILTERABLE: Kind[] = ["confirmed", "unclear", "missing", "conflict", "risk"];
 
@@ -34,7 +34,7 @@ function Planet({ data, selected }: NodeProps<Node<Data>>) {
       ? { background: `radial-gradient(circle at 35% 30%, var(--surface-strong), color-mix(in srgb, ${k.color} 45%, transparent))`, border: `2px solid color-mix(in srgb, ${k.color} 60%, transparent)` }
       : { background: `radial-gradient(circle at 35% 30%, color-mix(in srgb, ${k.color} 35%, white), ${k.color})`, border: "2px solid var(--surface-strong)" };
   return (
-    <div className="relative flex flex-col items-center transition-opacity duration-300" style={{ width: core ? 260 : 170, opacity: data.dim ? 0.18 : 1 }}>
+    <div className="relative flex flex-col items-center transition-opacity duration-300" style={{ width: core ? 260 : 200, opacity: data.dim ? 0.18 : 1 }}>
       <Handle type="target" position={Position.Top} className={centre} isConnectable={false} />
       <div
         className="relative grid place-items-center rounded-full"
@@ -46,12 +46,12 @@ function Planet({ data, selected }: NodeProps<Node<Data>>) {
             <span className="font-display mt-1 line-clamp-3 block text-lg leading-tight text-[var(--btn-text)]">{data.g.label}</span>
           </span>
         ) : (
-          <span className="text-[10px] font-extrabold text-[#29283d]">{data.g.id}</span>
+          <span className="font-label text-[11px] font-bold text-[#29283d]">{data.g.id}</span>
         )}
         {data.g.kind === "risk" && <span className="pulse-soft absolute -inset-2 rounded-full border-2" style={{ borderColor: k.color }} />}
       </div>
       {!core && (
-        <p className="mt-1.5 line-clamp-2 rounded-lg bg-surface-strong/85 px-2 py-0.5 text-center text-[11px] font-semibold leading-snug text-ink shadow-sm backdrop-blur">
+        <p className="mt-2 line-clamp-2 rounded-lg bg-surface-strong/90 px-2.5 py-1 text-center text-[14px] font-semibold leading-snug text-ink shadow-sm backdrop-blur">
           {data.g.label}
         </p>
       )}
@@ -62,7 +62,7 @@ function Planet({ data, selected }: NodeProps<Node<Data>>) {
 
 type EData = { kind: GraphEdge["kind"]; relation: string; dim: boolean };
 const EDGE_COLOR: Record<GraphEdge["kind"], string> = {
-  structure: "var(--line)", dependency: "var(--st-dependencies)", conflict: "var(--st-conflicts)", risk: "var(--st-risks)",
+  structure: "var(--text-faint)", dependency: "var(--st-dependencies)", conflict: "var(--st-conflicts)", risk: "var(--st-risks)",
 };
 
 /** Organic curved "energy" edges: a soft glow line with flowing particles on top. */
@@ -77,7 +77,7 @@ function Energy({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge
   const structure = data?.kind === "structure";
   return (
     <g style={{ opacity: data?.dim ? 0.08 : 1, transition: "opacity .3s" }}>
-      <BaseEdge id={id} path={d} style={{ stroke: color, strokeWidth: structure ? 1.2 : 5, opacity: structure ? 0.9 : 0.22 }} />
+      <BaseEdge id={id} path={d} style={{ stroke: color, strokeWidth: structure ? 1.2 : 5, opacity: structure ? 0.35 : 0.22 }} />
       {!structure && (
         <path d={d} fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round"
           className={data?.kind === "dependency" ? "energy-flow" : "dash-flow"} />
@@ -89,7 +89,7 @@ function Energy({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge
 const nodeTypes = { planet: Planet };
 const edgeTypes = { energy: Energy };
 
-export default function ProjectUniverse({ r }: { r: AnalysisResult }) {
+export default function RequirementGraph({ r }: { r: AnalysisResult }) {
   const [sel, setSel] = useState<GraphNode | null>(null);
   const [hidden, setHidden] = useState<Set<Kind>>(new Set());
   const units = Object.fromEntries([...r.sentences, ...r.answers].map((u) => [u.id, u]));
@@ -107,16 +107,20 @@ export default function ProjectUniverse({ r }: { r: AnalysisResult }) {
     const rings: Record<number, GraphNode[]> = {};
     r.graph_nodes.forEach((g) => (rings[KIND[g.kind].ring] ??= []).push(g));
     const nodes: Node<Data>[] = [];
-    Object.entries(rings).forEach(([ringStr, list], ri) => {
-      const ring = Number(ringStr);
+    let prevR = 0;
+    Object.entries(rings).sort(([a], [b]) => Number(a) - Number(b)).forEach(([ringStr, list], ri) => {
+      // Space rings so neighbouring planets keep at least ~230px of arc between them.
+      const ring = Number(ringStr) === 0 ? 0 : Math.max(Number(ringStr), prevR + 120, (list.length * 170) / (2 * Math.PI));
+      prevR = ring;
       list.forEach((g, i) => {
         const a = (i / list.length) * Math.PI * 2 + ri * 0.55 + (rand() - 0.5) * 0.18;
-        const rr = ring + (ring ? (rand() - 0.5) * 60 : 0);
-        const w = g.kind === "objective" ? 260 : 170;
+        const rr = ring + (ring ? (rand() - 0.5) * 40 : 0);
+        const w = g.kind === "objective" ? 260 : 200;
         const h = KIND[g.kind].size;
         nodes.push({
           id: g.id, type: "planet", draggable: true,
-          position: { x: Math.cos(a) * rr - w / 2, y: Math.sin(a) * rr - h / 2 },
+          // Elliptical orbits fill a wide screen, so the graph fits at a readable zoom.
+          position: { x: Math.cos(a) * rr * 1.55 - w / 2, y: Math.sin(a) * rr * 0.82 - h / 2 },
           data: { g: g.kind === "objective" ? { ...g, label: r.project_title } : g, dim: (hidden.has(g.kind)) || (!!linked && !linked.has(g.id)) },
         });
       });
@@ -135,10 +139,10 @@ export default function ProjectUniverse({ r }: { r: AnalysisResult }) {
   const count = (k: Kind) => r.graph_nodes.filter((g) => g.kind === k).length;
 
   return (
-    <section className="relative mx-auto h-[calc(100dvh-88px)] max-w-[1500px] px-3 pb-24">
+    <section className="relative mx-auto h-[calc(100dvh-100px)] max-w-[1600px] px-3 pb-6 md:px-6">
       <div className="glass absolute left-6 top-4 z-20 max-w-[300px] rounded-3xl bg-surface-strong px-4 py-3">
-        <h1 className="font-display text-3xl text-ink">Project Universe</h1>
-        <p className="mt-1 text-sm text-soft">Your project at the centre, everything it depends on in orbit. Select a planet to light up its connections; tap a type to hide it.</p>
+        <h1 className="font-display text-3xl text-ink">Requirement Graph</h1>
+        <p className="mt-1 text-sm text-soft">Your project at the centre, everything in orbit around it. Select a node to light up its connections; tap a type to hide it.</p>
         <ul className="mt-3 flex flex-wrap gap-1.5">
           {FILTERABLE.map((k) => (
             <li key={k}>
@@ -149,7 +153,8 @@ export default function ProjectUniverse({ r }: { r: AnalysisResult }) {
             </li>
           ))}
         </ul>
-        <p className="mt-2 flex flex-wrap gap-x-3 text-[11px] text-faint">
+        <p className="mt-2 flex flex-wrap gap-x-3 text-xs text-faint">
+          <span><span className="font-bold" style={{ color: "var(--text-faint)" }}>─</span> related to</span>
           <span><span className="font-bold" style={{ color: "var(--st-dependencies)" }}>━</span> depends on</span>
           <span><span className="font-bold" style={{ color: "var(--st-conflicts)" }}>┅</span> conflicts</span>
           <span><span className="font-bold" style={{ color: "var(--st-risks)" }}>┅</span> risk to</span>
@@ -159,7 +164,7 @@ export default function ProjectUniverse({ r }: { r: AnalysisResult }) {
       <div className="relative h-full overflow-hidden rounded-[32px] border border-line" style={{ background: "radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface) 70%)" }}>
         {/* orbit rings, purely decorative */}
         <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
-          {[22, 40, 58, 76].map((s) => <div key={s} className="absolute rounded-full border border-dashed border-line" style={{ width: `${s}vmin`, height: `${s}vmin` }} />)}
+          {[24, 44, 64, 84].map((s) => <div key={s} className="absolute rounded-[50%] border border-dashed border-line" style={{ width: `${s * 1.5}vmin`, height: `${s * 0.8}vmin` }} />)}
         </div>
         <ReactFlow
           nodes={nodes}
@@ -167,14 +172,14 @@ export default function ProjectUniverse({ r }: { r: AnalysisResult }) {
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           fitView
-          fitViewOptions={{ padding: 0.12 }}
+          fitViewOptions={{ padding: 0.06 }}
           minZoom={0.15}
           maxZoom={2}
           nodesConnectable={false}
           onNodeClick={(_, n) => setSel((n.data as Data).g)}
           onPaneClick={() => setSel(null)}
           proOptions={{ hideAttribution: true }}
-          aria-label="Project Universe graph"
+          aria-label="Requirement graph"
         >
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
@@ -188,14 +193,14 @@ export default function ProjectUniverse({ r }: { r: AnalysisResult }) {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 30 }}
             className="glass absolute right-6 top-6 z-20 max-h-[70%] w-[min(360px,calc(100%-3rem))] overflow-y-auto rounded-3xl bg-surface-strong p-5"
-            aria-label="Planet details"
+            aria-label="Node details"
           >
             <div className="flex items-start justify-between gap-3">
               <p className="flex items-center gap-1.5 text-xs font-bold text-soft"><span className="h-2.5 w-2.5 rounded-full" style={{ background: KIND[sel.kind].color }} />{KIND[sel.kind].label} {sel.kind !== "objective" && sel.id}</p>
               <button onClick={() => setSel(null)} aria-label="Close details" className="rounded-full p-1 text-soft hover:text-ink"><X size={16} /></button>
             </div>
             <h2 className="font-display mt-1 text-2xl leading-snug text-ink">{sel.kind === "objective" ? sel.detail : sel.label}</h2>
-            {sel.kind !== "objective" && <p className="mt-2 text-sm text-soft">{sel.detail}</p>}
+            {sel.kind !== "objective" && <p className="mt-2 text-[15px] text-soft">{sel.detail.split(/(?<=[.!?])\s/)[0]}</p>}
             {sel.evidence.filter((e) => e.verified).map((e, i) => (
               <figure key={i} className="mt-3 rounded-xl bg-accent-soft px-3 py-2 text-sm">
                 <blockquote className="text-ink">&ldquo;{e.quote}&rdquo;</blockquote>

@@ -23,14 +23,14 @@ class LLMError(Exception):
 
 class LLMNotConfigured(LLMError):
     user_message = (
-        "The AI engine is not configured: the server has no ANTHROPIC_API_KEY. "
-        "Add it to backend/.env (or the host's environment variables) and restart the backend."
+        "The AI engine is not configured: the server has no API key. "
+        "Add LLM_API_KEY=your-key to backend/.env.local (or set it in the host's environment variables) and restart the backend."
     )
     status_code = 503
 
 
 class LLMAuthError(LLMError):
-    user_message = "The server's Anthropic API key was rejected. Check ANTHROPIC_API_KEY."
+    user_message = "The server's Anthropic API key was rejected. Check LLM_API_KEY (or ANTHROPIC_API_KEY)."
     status_code = 503
 
 

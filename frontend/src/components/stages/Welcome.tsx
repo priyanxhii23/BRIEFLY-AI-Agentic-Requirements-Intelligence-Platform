@@ -6,7 +6,7 @@ import { burstFrom } from "@/lib/burst";
 import type { Scene } from "@/lib/types";
 import Logo from "../brand/Logo";
 import Magnetic from "../ui/Magnetic";
-import IdeaIsland from "../world/IdeaIsland";
+import World from "../three/World";
 
 const STEPS = [
   { title: "Tell us the idea", body: "Paste the request as it arrived: a message, an email, a few loose lines." },
@@ -17,7 +17,7 @@ const STEPS = [
 ];
 
 /** The welcome island cycles through the kinds of worlds BRIEFLY AI can build. */
-const TOUR: Scene[] = ["general", "restaurant", "campus", "software", "event", "supply", "marketing"];
+const TOUR: Scene[] = ["general", "restaurant", "campus", "software", "travel", "event", "healthcare", "supply", "retail", "marketing", "product"];
 
 export default function Welcome({ onStart, hasSession, onResume, scene }: { onStart: () => void; hasSession: boolean; onResume: () => void; scene?: Scene }) {
   const [how, setHow] = useState(false);
@@ -30,16 +30,16 @@ export default function Welcome({ onStart, hasSession, onResume, scene }: { onSt
   const shown = scene ?? TOUR[tick % TOUR.length];
 
   return (
-    <section className="relative mx-auto grid min-h-[calc(100dvh-88px)] max-w-7xl items-center gap-6 px-6 pb-14 md:px-10 lg:grid-cols-[1.05fr_1fr]">
+    <section className="relative mx-auto grid min-h-[calc(100dvh-96px)] max-w-[1500px] items-center gap-6 px-5 pb-12 md:px-10 lg:grid-cols-[1fr_1.1fr]">
       <div className="relative z-10">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }}>
-          <Logo height={56} className="mb-8 hidden md:block" />
-        </motion.div>
+        <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }} className="mb-6 font-label text-xs font-semibold uppercase tracking-[.2em] text-accent">
+          Agentic requirements intelligence
+        </motion.p>
         <motion.h1
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
-          className="font-display max-w-[14ch] text-balance text-[clamp(2.7rem,6.6vw,5.8rem)] leading-[0.95] tracking-[-0.02em] text-ink"
+          className="font-display max-w-[14ch] text-balance text-[clamp(2.9rem,6.4vw,6rem)] leading-[0.94] text-ink"
         >
           Every great project begins with an <em className="text-accent">idea.</em>
         </motion.h1>
@@ -87,9 +87,10 @@ export default function Welcome({ onStart, hasSession, onResume, scene }: { onSt
         initial={{ opacity: 0, scale: 0.9, y: 30 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ delay: 0.2, duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-        className="relative mx-auto w-full max-w-[620px]"
+        className="relative mx-auto w-full max-w-[760px]"
       >
-        <IdeaIsland scene={shown} mood={tick % 3 === 1 ? "carry" : tick % 3 === 2 ? "think" : "idle"} progress={((tick % 6) + 1) / 6} brieSize={96} />
+        <World scene={shown} mood={tick % 3 === 1 ? "cheer" : tick % 3 === 2 ? "think" : "idle"} className="aspect-square w-full max-lg:max-h-[52vh]" />
+        <p className="mt-1 text-center font-label text-xs text-faint">Drag the world to turn it · it changes with every kind of project</p>
         <p className="sr-only" aria-live="polite">Brie is visiting the {shown} world.</p>
       </motion.div>
 

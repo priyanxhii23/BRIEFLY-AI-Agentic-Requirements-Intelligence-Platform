@@ -117,7 +117,7 @@
   --color-peach: var(--peach);
   --color-periwinkle: var(--periwinkle);
   --font-display: var(--font-serif);
-  --font-sans: var(--font-manrope);
+  --font-sans: var(--font-body);
 }
 
 /* ---------------------------------------------------------------- base */
@@ -129,7 +129,7 @@ body {
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-manrope), system-ui, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -152,9 +152,13 @@ body {
 /* Instrument Serif: expressive editorial display face (one weight, roman + italic). */
 .font-display {
   font-family: var(--font-serif), Georgia, serif;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-weight: 380;
+  font-variation-settings: "opsz" 120, "SOFT" 50;
+  letter-spacing: -0.025em;
 }
+.font-display em, em.font-display { font-variation-settings: "opsz" 120, "SOFT" 100; font-weight: 340; }
+/* Technical grotesk for labels, counters and scores */
+.font-label { font-family: var(--font-label), system-ui, sans-serif; letter-spacing: 0.01em; }
 
 /* Logo: both artworks are rendered, CSS shows the one for the current world. */
 .logo-dark { display: none; }
@@ -191,6 +195,27 @@ body {
   .btn-primary:hover:not(:disabled)::after { transform: translateX(120%); }
   .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
 }
+
+/* ---------------------------------------------------------------- atmosphere */
+.atmo-sky { background: linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 55%, var(--sky-3) 100%); transition: background 0.8s ease; }
+.atmo-sun {
+  width: 46vmax; height: 46vmax; right: -10vmax; top: -18vmax; border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 214, 186, 0.95) 0%, rgba(255, 198, 172, 0.45) 30%, transparent 65%);
+  animation: sun-breathe 14s ease-in-out infinite alternate;
+}
+[data-theme="dark"] .atmo-sun {
+  background: radial-gradient(circle, rgba(231, 243, 166, 0.55) 0%, rgba(201, 222, 112, 0.18) 28%, rgba(241, 169, 187, 0.12) 48%, transparent 66%);
+}
+@keyframes sun-breathe { to { transform: scale(1.08) translate3d(-2vw, 2vh, 0); } }
+.atmo-haze {
+  height: 22vh; width: 120vw; left: -10vw; border-radius: 9999px; filter: blur(40px);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+}
+[data-theme="dark"] .atmo-haze { background: linear-gradient(90deg, transparent, rgba(241, 169, 187, 0.12), transparent); }
+.atmo-haze-1 { top: 28vh; animation: haze 46s linear infinite alternate; }
+.atmo-haze-2 { top: 64vh; opacity: 0.7; animation: haze 60s linear infinite alternate-reverse; }
+@keyframes haze { from { transform: translate3d(-12vw, 0, 0); } to { transform: translate3d(12vw, -3vh, 0); } }
+.atmo-horizon { height: 34vh; background: linear-gradient(0deg, color-mix(in srgb, var(--orb-c) 45%, transparent), transparent); }
 
 /* ---------------------------------------------------------------- ambient */
 .orb {
