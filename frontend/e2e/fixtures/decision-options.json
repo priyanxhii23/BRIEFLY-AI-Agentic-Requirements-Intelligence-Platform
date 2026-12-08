@@ -1,0 +1,28 @@
+{
+ "options": {
+  "M1": [
+   "Prizes 40%, food 40%, other 20%",
+   "Venue and production first",
+   "Equal thirds"
+  ],
+  "M2": [
+   "Option A",
+   "Option B"
+  ],
+  "M3": [
+   "Main auditorium plus sports ground",
+   "Two lecture halls and the lawn",
+   "Rent an external hall"
+  ],
+  "M4": [
+   "Move indoors to the gym",
+   "Rent a large tent",
+   "Reschedule within the week"
+  ],
+  "M5": [
+   "Student council and campus security",
+   "Hire event security",
+   "Faculty committee approves"
+  ]
+ }
+}

@@ -1,0 +1,343 @@
+@import "tailwindcss";
+
+/* =================================================================
+   Two worlds.
+   Light: "Dreamy Clarity" - powder blue, soft lavender, lavender white, sunset peach.
+   Dark:  "After Hours"    - deep burgundy, dark wine, blush pink, muted rose, chartreuse.
+   ================================================================= */
+:root {
+  --powder: #bfddf2;
+  --lavender: #d9cff2;
+  --peach: #ffc6ac;
+  --cloud: #faf9ff;
+  --ink: #29283d;
+  --periwinkle: #a9a2d3;
+
+  --bg: #f3f1fc;
+  --bg-2: #eaf3fb;
+  --surface: rgba(255, 255, 255, 0.7);
+  --surface-strong: rgba(255, 255, 255, 0.93);
+  --line: rgba(41, 40, 61, 0.1);
+  --text: #29283d;
+  --text-soft: #5c5a78;
+  --text-faint: #8a88a6;
+  --accent: #6e66a8;
+  --accent-soft: #e4dcf7;
+  --glow: rgba(169, 162, 211, 0.45);
+  --shadow: 0 18px 50px -24px rgba(60, 50, 120, 0.35);
+  --orb-a: #bfddf2;
+  --orb-b: #d9cff2;
+  --orb-c: #ffc6ac;
+  --particle: 110, 102, 168;
+
+  /* primary action */
+  --btn-bg: #29283d;
+  --btn-text: #faf9ff;
+  --btn-glow: rgba(41, 40, 61, 0.45);
+
+  /* world scenery */
+  --sky-1: #cfe6f7;
+  --sky-2: #ede6fb;
+  --sky-3: #ffe3d4;
+  --island-top: #c9e7c4;
+  --island-top-2: #a9d4a6;
+  --island-rock: #d9c7e8;
+  --island-rock-2: #b9a3d4;
+  --island-rock-3: #9d86bf;
+  --prop-1: #ffc6ac;
+  --prop-2: #a9a2d3;
+  --prop-3: #bfddf2;
+  --prop-4: #faf9ff;
+  --prop-ink: #4a4766;
+
+  --st-confirmed: #4f9a7f;
+  --st-unclear: #c28a2e;
+  --st-missing: #df7259;
+  --st-conflicts: #c95676;
+  --st-risks: #9468c9;
+  --st-dependencies: #4f8cc2;
+}
+
+[data-theme="dark"] {
+  --bg: #24101f;
+  --bg-2: #351321;
+  --surface: rgba(64, 24, 42, 0.6);
+  --surface-strong: rgba(56, 21, 37, 0.95);
+  --line: rgba(241, 169, 187, 0.16);
+  --text: #fcf0f4;
+  --text-soft: #e6bccb;
+  --text-faint: #ad8494;
+  --accent: #c9de70;
+  --accent-soft: rgba(201, 222, 112, 0.14);
+  --glow: rgba(201, 222, 112, 0.35);
+  --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+  --orb-a: #6a2241;
+  --orb-b: #8f3b5c;
+  --orb-c: #4c5a1b;
+  --particle: 241, 169, 187;
+
+  --btn-bg: #c9de70;
+  --btn-text: #24101f;
+  --btn-glow: rgba(201, 222, 112, 0.55);
+
+  --sky-1: #3d1426;
+  --sky-2: #24101f;
+  --sky-3: #4a1a2c;
+  --island-top: #6f7a2c;
+  --island-top-2: #56611e;
+  --island-rock: #5b2338;
+  --island-rock-2: #47192b;
+  --island-rock-3: #33111f;
+  --prop-1: #f1a9bb;
+  --prop-2: #c97994;
+  --prop-3: #c9de70;
+  --prop-4: #fcf0f4;
+  --prop-ink: #24101f;
+
+  --st-confirmed: #c9de70;
+  --st-unclear: #f2c879;
+  --st-missing: #ffb08a;
+  --st-conflicts: #ff7f9e;
+  --st-risks: #d9a8f2;
+  --st-dependencies: #8fd3e0;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-line: var(--line);
+  --color-ink: var(--text);
+  --color-soft: var(--text-soft);
+  --color-faint: var(--text-faint);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-powder: var(--powder);
+  --color-lavender: var(--lavender);
+  --color-peach: var(--peach);
+  --color-periwinkle: var(--periwinkle);
+  --font-display: var(--font-serif);
+  --font-sans: var(--font-body);
+}
+
+/* ---------------------------------------------------------------- base */
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Sequential theme transition (ThemeWave.tsx adds .theme-seq for ~1.5s):
+   1 background, 2 navigation, 3 cards and panels, 4 text, buttons, borders and illustrations. */
+.theme-seq body,
+.theme-seq .atmo, .theme-seq .atmo * {
+  transition: background-color 0.6s ease, opacity 0.7s ease !important;
+}
+.theme-seq header, .theme-seq header * {
+  transition: background-color 0.45s ease 0.18s, color 0.45s ease 0.18s, border-color 0.45s ease 0.18s, box-shadow 0.45s ease 0.18s, fill 0.45s ease 0.18s !important;
+}
+.theme-seq main .glass, .theme-seq main article, .theme-seq main section > div, .theme-seq main li, .theme-seq main aside {
+  transition: background-color 0.45s ease 0.34s, border-color 0.45s ease 0.34s, box-shadow 0.45s ease 0.34s !important;
+}
+.theme-seq main *:not(.glass):not(article):not(li):not(aside) {
+  transition: color 0.4s ease 0.5s, background-color 0.45s ease 0.5s, border-color 0.4s ease 0.5s, fill 0.4s ease 0.5s, stroke 0.4s ease 0.5s !important;
+}
+
+::selection {
+  background: var(--peach);
+  color: #29283d;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+/* Instrument Serif: expressive editorial display face (one weight, roman + italic). */
+.font-display {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 380;
+  font-variation-settings: "opsz" 120, "SOFT" 50;
+  letter-spacing: -0.025em;
+}
+.font-display em, em.font-display { font-variation-settings: "opsz" 120, "SOFT" 100; font-weight: 340; }
+/* Technical grotesk for labels, counters and scores */
+.font-label { font-family: var(--font-label), system-ui, sans-serif; letter-spacing: 0.01em; }
+
+/* Logo: both artworks are rendered, CSS shows the one for the current world. */
+.logo-dark { display: none; }
+[data-theme="dark"] .logo-light { display: none; }
+[data-theme="dark"] .logo-dark { display: block; }
+
+@layer components {
+  .glass {
+    background: var(--surface);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+
+  /* Primary action, the same intent in both worlds. */
+  .btn-primary {
+    background: var(--btn-bg);
+    color: var(--btn-text);
+    box-shadow: 0 14px 34px -14px var(--btn-glow);
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .btn-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.28) 45%, transparent 70%);
+    transform: translateX(-120%);
+    transition: transform 0.7s ease;
+  }
+  .btn-primary:hover:not(:disabled)::after { transform: translateX(120%); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+}
+
+/* ---------------------------------------------------------------- atmosphere */
+.atmo-sky { transition: opacity 0.7s ease; }
+.atmo-sky-light { background: linear-gradient(180deg, #cfe6f7 0%, #ede6fb 55%, #ffe3d4 100%); }
+.atmo-sky-dark { background: linear-gradient(180deg, #3d1426 0%, #24101f 55%, #2c1229 100%); opacity: 0; }
+[data-theme="dark"] .atmo-sky-light { opacity: 0; }
+[data-theme="dark"] .atmo-sky-dark { opacity: 1; }
+.atmo-sun {
+  width: 46vmax; height: 46vmax; right: -10vmax; top: -18vmax; border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 214, 186, 0.95) 0%, rgba(255, 198, 172, 0.45) 30%, transparent 65%);
+  animation: sun-breathe 14s ease-in-out infinite alternate;
+}
+[data-theme="dark"] .atmo-sun {
+  background: radial-gradient(circle, rgba(231, 243, 166, 0.55) 0%, rgba(201, 222, 112, 0.18) 28%, rgba(241, 169, 187, 0.12) 48%, transparent 66%);
+}
+@keyframes sun-breathe { to { transform: scale(1.08) translate3d(-2vw, 2vh, 0); } }
+.atmo-haze {
+  height: 22vh; width: 120vw; left: -10vw; border-radius: 9999px; filter: blur(40px);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+}
+[data-theme="dark"] .atmo-haze { background: linear-gradient(90deg, transparent, rgba(241, 169, 187, 0.12), transparent); }
+.atmo-haze-1 { top: 28vh; animation: haze 46s linear infinite alternate; }
+.atmo-haze-2 { top: 64vh; opacity: 0.7; animation: haze 60s linear infinite alternate-reverse; }
+@keyframes haze { from { transform: translate3d(-12vw, 0, 0); } to { transform: translate3d(12vw, -3vh, 0); } }
+.atmo-horizon { height: 34vh; background: linear-gradient(0deg, color-mix(in srgb, var(--orb-c) 45%, transparent), transparent); }
+
+/* ---------------------------------------------------------------- ambient */
+.orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.75;
+  will-change: transform;
+}
+[data-theme="dark"] .orb { opacity: 0.6; }
+.orb-1 { animation: drift-1 26s ease-in-out infinite alternate; }
+.orb-2 { animation: drift-2 32s ease-in-out infinite alternate; }
+.orb-3 { animation: drift-3 38s ease-in-out infinite alternate; }
+
+@keyframes drift-1 { to { transform: translate3d(12vw, 8vh, 0) scale(1.15); } }
+@keyframes drift-2 { to { transform: translate3d(-10vw, -6vh, 0) scale(0.9); } }
+@keyframes drift-3 { to { transform: translate3d(6vw, -10vh, 0) scale(1.1); } }
+
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+.aurora-border {
+  position: relative;
+  border-radius: 30px;
+  padding: 1.5px;
+  background: conic-gradient(from var(--angle), var(--powder), var(--lavender), var(--peach), var(--periwinkle), var(--powder));
+  animation: spin-angle 9s linear infinite;
+}
+[data-theme="dark"] .aurora-border {
+  background: conic-gradient(from var(--angle), #f1a9bb, #c97994, #c9de70, #8f3b5c, #f1a9bb);
+}
+@keyframes spin-angle { to { --angle: 360deg; } }
+
+.dash-flow {
+  stroke-dasharray: 4 6;
+  animation: dash 1.6s linear infinite;
+}
+.energy-flow {
+  stroke-dasharray: 2 10;
+  animation: dash 1.1s linear infinite;
+}
+@keyframes dash { to { stroke-dashoffset: -24; } }
+
+.pulse-soft { animation: pulse-soft 2.4s ease-in-out infinite; }
+@keyframes pulse-soft {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+.float-y { animation: float-y 6s ease-in-out infinite; }
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+.sway { animation: sway 5s ease-in-out infinite; transform-origin: bottom center; }
+@keyframes sway {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+
+.twinkle { animation: twinkle 3s ease-in-out infinite; }
+@keyframes twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+.pop-in { animation: pop-in 0.55s cubic-bezier(.34,1.56,.64,1) both; transform-box: view-box; }
+@keyframes pop-in {
+  from { transform: scale(0) translateY(10px); opacity: 0; }
+  to { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+/* success particle burst (spawned by lib/burst.ts) */
+.burst-dot {
+  position: fixed;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 90;
+}
+
+/* React Flow theming */
+.react-flow { --xy-background-color: transparent; }
+.react-flow__controls { box-shadow: var(--shadow); border-radius: 14px; overflow: hidden; }
+.react-flow__controls-button { background: var(--surface-strong); border-color: var(--line); color: var(--text); fill: var(--text); }
+.react-flow__controls-button svg { fill: var(--text); }
+.react-flow__attribution { display: none; }
+.react-flow__edge-text { fill: var(--text-soft); font-size: 10px; }
+.react-flow__edge-textbg { fill: var(--bg); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Client Preview: print only the client document */
+@media print {
+  body * { visibility: hidden !important; }
+  .print-doc, .print-doc * { visibility: visible !important; }
+  .print-doc { position: absolute; inset: 0 auto auto 0; width: 100%; box-shadow: none !important; transform: none !important; }
+  .no-print { display: none !important; }
+}

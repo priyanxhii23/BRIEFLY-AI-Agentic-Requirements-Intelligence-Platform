@@ -1,0 +1,20 @@
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/.chroma/
+# Env and secrets (never commit real keys)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+# Node
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+# OS
+.DS_Store
