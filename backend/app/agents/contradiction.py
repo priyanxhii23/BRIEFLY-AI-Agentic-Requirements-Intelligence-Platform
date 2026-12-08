@@ -13,7 +13,8 @@ ROLE = """Your role: CONTRADICTION AGENT. Find pairs of statements in the user's
 be true or both be delivered as written (scope, dates, budget, fulfilment, audience, quantities...).
 For each conflict quote both sides verbatim with their unit ids (the two quotes may come from the same sentence).
 If one of the user's answers (A-units) settles the conflict, give that answer's id in resolved_by; otherwise null.
-Only report real conflicts. An empty list is a valid answer."""
+Only report real conflicts. An empty list is a valid answer.
+Never report options the person selected together in one answer (separated by ";") as conflicting with each other."""
 
 
 class ConflictOut(BaseModel):

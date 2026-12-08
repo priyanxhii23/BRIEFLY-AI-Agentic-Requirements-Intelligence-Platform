@@ -120,6 +120,15 @@ function CouncilSvg({ agents }: { agents: AgentState }) {
   );
 }
 
+const PIPE: { label: string; keys: AgentKey[] }[] = [
+  { label: "Knowledge base", keys: ["rag"] },
+  { label: "Intent", keys: ["intent"] },
+  { label: "Requirements + ambiguity", keys: ["extraction", "ambiguity"] },
+  { label: "Conflicts + risks", keys: ["contradiction", "risk"] },
+  { label: "Follow-ups", keys: ["clarification"] },
+  { label: "Evidence check", keys: ["validator"] },
+];
+
 /** One honest sentence for what is happening right now, derived from the real agent events. */
 export function stageLine(agents: AgentState, error: string | null): string {
   if (error) return "The analysis stopped.";
@@ -140,7 +149,6 @@ export default function AgentsRun({ agents, error, onRetry, onBack, backLabel = 
   const reduce = useReducedMotionPref();
   const [sel, setSel] = useState<AgentKey | null>(null);
   const finished = AGENT_INFO.filter((a) => ["done", "skipped", "failed"].includes(agents[a.key].status)).length;
-  const selInfo = AGENT_INFO.find((a) => a.key === sel);
   return (
     <section className="relative mx-auto grid min-h-[calc(100dvh-96px)] max-w-[1500px] items-center gap-6 px-4 pb-12 md:px-8 lg:grid-cols-[minmax(340px,520px)_1fr]">
       <div className="relative z-10 order-2 lg:order-1">
@@ -161,37 +169,45 @@ export default function AgentsRun({ agents, error, onRetry, onBack, backLabel = 
           </div>
         ) : (
           <>
-            <ol className="mt-6 grid grid-cols-2 gap-2" aria-label="Agent status">
+            {/* How their work flows into the brief; the current stage is highlighted from real events. */}
+            <ol className="mt-5 flex flex-wrap items-center gap-1.5 font-label text-[12px] font-semibold" aria-label="Pipeline">
+              {PIPE.map((p, i) => {
+                const st = p.keys.map((k) => agents[k].status);
+                const state = st.some((x) => x === "running") ? "run" : st.every((x) => ["done", "skipped", "failed"].includes(x)) ? "done" : "wait";
+                return (
+                  <li key={p.label} className="flex items-center gap-1.5">
+                    <span className={`rounded-full px-2.5 py-1 transition-colors ${state === "run" ? "bg-[var(--accent)] text-[var(--btn-text)]" : state === "done" ? "bg-[color-mix(in_srgb,var(--st-confirmed)_22%,transparent)] text-ink" : "bg-[var(--line)] text-faint"}`}>{p.label}</span>
+                    {i < PIPE.length - 1 && <span className="text-faint">→</span>}
+                  </li>
+                );
+              })}
+            </ol>
+            <ol className="mt-5 space-y-2" aria-label="Agent status" aria-live="polite">
               {AGENT_INFO.map((a) => {
-                const st = agents[a.key].status;
+                const st = agents[a.key];
                 return (
                   <li key={a.key}>
                     <button onClick={() => setSel(sel === a.key ? null : a.key)} aria-pressed={sel === a.key}
-                      className={`glass flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-opacity ${st === "waiting" ? "opacity-60" : ""} ${sel === a.key ? "ring-2 ring-[var(--accent)]" : ""}`}>
-                      <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: a.color }} />
-                      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{a.persona}</span>
-                      <span className="flex items-center gap-1 font-label text-xs text-soft"><StatusIcon s={st} />{label[st]}</span>
+                      className={`glass flex w-full items-start gap-3.5 rounded-2xl px-4 py-3 text-left transition-all ${st.status === "waiting" ? "opacity-55" : ""} ${st.status === "running" ? "ring-2 ring-[var(--accent)]" : ""} ${sel === a.key ? "bg-surface-strong" : ""}`}>
+                      <span className="mt-1 h-3.5 w-3.5 shrink-0 rounded-full" style={{ background: a.color, boxShadow: st.status === "running" ? `0 0 12px ${a.color}` : undefined }} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-[16px] font-semibold text-ink">{a.persona} <span className="font-normal text-faint">· {a.name}</span></span>
+                          <span className="flex shrink-0 items-center gap-1 font-label text-xs font-semibold text-soft"><StatusIcon s={st.status} />{label[st.status]}</span>
+                        </span>
+                        <span className="mt-0.5 block text-[14px] leading-snug text-soft">
+                          {st.status === "waiting" || !st.summary ? a.task : st.status === "running" ? `Now: ${st.summary}` : st.summary}
+                        </span>
+                      </span>
                     </button>
                   </li>
                 );
               })}
             </ol>
-            <AnimatePresence mode="wait">
-              {selInfo ? (
-                <motion.div key={selInfo.key} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="glass mt-4 rounded-[22px] p-5">
-                  <p className="font-display text-2xl text-ink">{selInfo.name}</p>
-                  <p className="mt-1 text-[15px] text-soft">{selInfo.task}</p>
-                  <p className="mt-3 flex items-center gap-2 text-[15px] text-ink"><StatusIcon s={agents[selInfo.key].status} />{agents[selInfo.key].summary || label[agents[selInfo.key].status]}</p>
-                </motion.div>
-              ) : (
-                <motion.p key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-4 text-[15px] text-soft">
-                  Select an agent to see its job and what it found. {agents.rag.summary && <span className="block text-faint">Knowledge base: {agents.rag.summary}</span>}
-                </motion.p>
-              )}
-            </AnimatePresence>
-            <p className="mt-4 flex items-center gap-2 text-sm text-faint">
-              <StatusIcon s={agents.validator.status} /> Evidence validator: {agents.validator.summary || "checks every quote once the agents finish"}
+            <p className="mt-3 flex items-center gap-2 text-[14px] text-soft">
+              <StatusIcon s={agents.validator.status} /> Evidence validator: {agents.validator.summary || "checks every quote against your words once the agents finish"}
             </p>
+            {agents.rag.summary && <p className="mt-1 text-[13px] text-faint">Knowledge base: {agents.rag.summary}</p>}
           </>
         )}
       </div>

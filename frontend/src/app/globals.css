@@ -133,9 +133,20 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.theme-fade,
-.theme-fade * {
-  transition: background-color 0.5s ease, border-color 0.5s ease, color 0.4s ease, box-shadow 0.5s ease, fill 0.4s ease;
+/* Sequential theme transition (ThemeWave.tsx adds .theme-seq for ~1.5s):
+   1 background, 2 navigation, 3 cards and panels, 4 text, buttons, borders and illustrations. */
+.theme-seq body,
+.theme-seq .atmo, .theme-seq .atmo * {
+  transition: background-color 0.6s ease, opacity 0.7s ease !important;
+}
+.theme-seq header, .theme-seq header * {
+  transition: background-color 0.45s ease 0.18s, color 0.45s ease 0.18s, border-color 0.45s ease 0.18s, box-shadow 0.45s ease 0.18s, fill 0.45s ease 0.18s !important;
+}
+.theme-seq main .glass, .theme-seq main article, .theme-seq main section > div, .theme-seq main li, .theme-seq main aside {
+  transition: background-color 0.45s ease 0.34s, border-color 0.45s ease 0.34s, box-shadow 0.45s ease 0.34s !important;
+}
+.theme-seq main *:not(.glass):not(article):not(li):not(aside) {
+  transition: color 0.4s ease 0.5s, background-color 0.45s ease 0.5s, border-color 0.4s ease 0.5s, fill 0.4s ease 0.5s, stroke 0.4s ease 0.5s !important;
 }
 
 ::selection {
@@ -197,7 +208,11 @@ body {
 }
 
 /* ---------------------------------------------------------------- atmosphere */
-.atmo-sky { background: linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 55%, var(--sky-3) 100%); transition: background 0.8s ease; }
+.atmo-sky { transition: opacity 0.7s ease; }
+.atmo-sky-light { background: linear-gradient(180deg, #cfe6f7 0%, #ede6fb 55%, #ffe3d4 100%); }
+.atmo-sky-dark { background: linear-gradient(180deg, #3d1426 0%, #24101f 55%, #2c1229 100%); opacity: 0; }
+[data-theme="dark"] .atmo-sky-light { opacity: 0; }
+[data-theme="dark"] .atmo-sky-dark { opacity: 1; }
 .atmo-sun {
   width: 46vmax; height: 46vmax; right: -10vmax; top: -18vmax; border-radius: 9999px;
   background: radial-gradient(circle, rgba(255, 214, 186, 0.95) 0%, rgba(255, 198, 172, 0.45) 30%, transparent 65%);

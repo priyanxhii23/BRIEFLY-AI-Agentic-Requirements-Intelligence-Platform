@@ -13,6 +13,7 @@
     "@react-three/fiber": "^9.8.2",
     "@xyflow/react": "^13.0.3",
     "framer-motion": "^15.0.1",
+    "jspdf": "^4.2.1",
     "lucide-react": "^1.88.0",
     "next": "16.5.0",
     "react": "19.3.1",

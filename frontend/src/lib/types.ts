@@ -2,14 +2,14 @@
 export type Scene = "restaurant" | "campus" | "event" | "supply" | "marketing" | "product" | "software" | "travel" | "healthcare" | "retail" | "general";
 export type EvidenceUnit = { id: string; kind: "request" | "answer"; text: string; start?: number | null; end?: number | null; question?: string | null };
 export type Evidence = { unit_id: string; quote: string; verified: boolean; match: string };
-export type MCQ = { id: string; question: string; why: string; options: string[]; allow_other: boolean; addresses: string };
+export type MCQ = { id: string; question: string; why: string; options: string[]; allow_other: boolean; multi_select?: boolean; addresses: string };
 export type Preliminary = {
   objective: string; project_type: string; explicit_requirements: string[]; vague_expressions: string[];
   missing_decisions: string[]; possible_contradictions: string[]; needs_clarification: string[];
 };
 export type KBReference = { id: string; domain: string; category: string; text: string; score: number };
 export type ClarifyResponse = { preliminary: Preliminary; questions: MCQ[]; sentences: EvidenceUnit[]; knowledge_used: KBReference[]; scene?: Scene };
-export type Answer = { question_id: string; question: string; selected: string; other_text?: string };
+export type Answer = { question_id: string; question: string; selected: string[]; other_text?: string; note?: string };
 
 export type ConfirmedItem = { id: string; category: string; statement: string; evidence: Evidence[]; source: "request" | "answer" };
 export type UnclearItem = { id: string; statement: string; reason: string; evidence: Evidence[]; downgraded: boolean };

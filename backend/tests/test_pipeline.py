@@ -244,6 +244,9 @@ def test_scene_classifier_prefers_business_domain():
     assert classify("", "An online store for handmade jewellery with cart and checkout") == "retail"
     assert classify("", "Product launch for our new smart water bottle") == "product"
     assert classify("community garden", "shared garden plots") == "general"
+    assert classify("", "An inventory management system for our chain of five pharmacies") == "supply"
+    assert classify("", "A business analytics dashboard for our D2C clothing brand") == "software"
+    assert classify("", "Automate customer support for our electronics store with a chatbot") == "software"
 
 
 def test_scope_check_drops_unknown_ids(client):
@@ -308,3 +311,80 @@ def test_llm_api_key_and_env_local_are_read(tmp_path):
     env["LLM_API_KEY"] = "test-key-123"
     out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, cwd=os.path.dirname(os.path.dirname(__file__)))
     assert out.stdout.split() == ["gemini", "test-key-123", "True"], out.stderr
+
+
+def test_multi_select_unanswered_and_undecided_answers():
+    from app.models import Answer
+    from app.text import answer_units, is_undecided
+    units = answer_units([
+        Answer(question_id="Q1", question="Channels?", selected=["Instagram", "WhatsApp"]),
+        Answer(question_id="Q2", question="Owner?", selected=[]),                                  # unanswered: skipped
+        Answer(question_id="Q3", question="Date?", selected=["Not decided yet"], note="Probably after exams"),
+        Answer(question_id="Q4", question="Payment?", selected=["Other"], other_text="Cash on pickup"),
+        Answer(question_id="Q5", question="Budget?", selected="₹25,000-₹50,000"),                  # legacy single string
+    ])
+    assert [u.id for u in units] == ["A1", "A2", "A3", "A4", "A5"]
+    assert units[0].text == "Instagram; WhatsApp" and not is_undecided(units[0])
+    assert units[1].skipped and is_undecided(units[1])
+    assert is_undecided(units[2]) and "Probably after exams" in units[2].text
+    assert units[3].text == "Cash on pickup"
+    assert units[4].text == "₹25,000-₹50,000"
+
+
+def test_multi_select_answers_flow_through_analysis(client):
+    body = {"request": REQUEST, "answers": [
+        {"question_id": "Q1", "question": "How will customers get orders?", "selected": ["Pickup only"]},
+        {"question_id": "Q2", "question": "Which payment methods?", "selected": ["UPI", "Cards"]},
+        {"question_id": "Q3", "question": "Skipped?", "selected": []},
+    ]}
+    events = []
+    with client.stream("POST", "/api/analyze", json=body) as r:
+        for line in r.iter_lines():
+            if line.startswith("data: "):
+                events.append(json.loads(line[6:]))
+    res = events[-1]["data"]
+    assert [a["text"] for a in res["answers"]] == ["Pickup only", "UPI; Cards", "Not answered"]
+    skipped = [m for m in res["missing"] if m["decision"] == "Skipped?"]
+    assert skipped and "skipped" in skipped[0]["what_is_missing"]
+
+
+def test_currency_defaults_to_inr_and_preserves_explicit_currency():
+    from app.currency import currency_note, detect_currencies, format_inr
+    assert format_inr(100000) == "₹1,00,000" and format_inr(2500000) == "₹25,00,000" and format_inr(999) == "₹999"
+    assert detect_currencies("Budget is under $5,000") == ["USD"]
+    assert detect_currencies("Budget around 2 lakh") == ["INR"]
+    assert detect_currencies("We need a website") == []
+    assert "₹" in currency_note("We need a website") and "Indian" in currency_note("We need a website")
+    note = currency_note("The budget is under $5,000.")
+    assert "USD" in note and "never convert" in note
+
+
+def test_agent_prompts_carry_the_currency_rule(client):
+    from app.main import app
+    seen = []
+    llm = app.state.llm
+    orig = llm.structured
+
+    async def spy(*, system, prompt, schema, effort=None):
+        seen.append(prompt)
+        return await orig(system=system, prompt=prompt, schema=schema, effort=effort)
+    llm.structured = spy
+    client.post("/api/clarify", json={"request": "We need a bakery website with online cake orders and delivery."})
+    assert seen and all("<currency>" in p and "₹" in p for p in seen)
+
+
+def test_clarify_stream_reports_real_stages(client):
+    events = []
+    with client.stream("POST", "/api/clarify/stream", json={"request": REQUEST}) as r:
+        assert r.status_code == 200
+        for line in r.iter_lines():
+            if line.startswith("data: "):
+                events.append(json.loads(line[6:]))
+    assert [e["stage"] for e in events if e["type"] == "stage"] == ["reading", "retrieving", "questions"]
+    assert events[-1]["type"] == "result" and len(events[-1]["data"]["questions"]) == 5
+
+
+def test_secrets_are_redacted(monkeypatch):
+    from app.config import redact
+    monkeypatch.setenv("LLM_API_KEY", "test-secret-value-123")
+    assert redact("upstream said test-secret-value-123 is bad") == "upstream said [redacted] is bad"

@@ -1,6 +1,8 @@
 """Shared prompt scaffolding for the BRIEFLY AI agents."""
 from __future__ import annotations
 
+from ..currency import currency_note
+
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel
@@ -17,6 +19,8 @@ Ground rules that apply to every agent:
 - An answer of "Not decided yet" confirms nothing; it means the decision is still open.
 - Requests can be about anything: websites, events, vendor onboarding, marketing campaigns, operations. Do not assume software unless the text says so.
 - Write in plain, concise English that a non-technical person can understand.
+- Money: follow the <currency> note. Default to Indian Rupees (₹, Indian digit grouping such as ₹1,00,000); if the person used another currency, keep it and never convert.
+- An answer listing several options separated by ";" means the person chose all of them together; they are not in conflict with each other.
 """
 
 
@@ -31,6 +35,7 @@ class AgentContext:
         parts = [f"<request>\n{render_units(self.sentences)}\n</request>"]
         if self.answers:
             parts.append(f"<answers>\n{render_units(self.answers)}\n</answers>")
+        parts.append(currency_note(self.request + " " + " ".join(a.text for a in self.answers)))
         return "\n\n".join(parts)
 
     def knowledge_block(self, items: list[KBReference] | None = None) -> str:

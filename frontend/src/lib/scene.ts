@@ -10,7 +10,8 @@ const FORM: [Scene, string[]][] = [
   ["marketing", ["campaign", "social media plan", "influencer", "advertising", "brand awareness"]],
   ["product", ["product launch", "launch our product", "launching our product", "new product launch", "unveil"]],
   ["event", ["wedding", "conference", "concert", "summit", "exhibition", "trade show", "gala"]],
-  ["supply", ["vendor onboarding", "onboard a new vendor", "onboard a vendor", "procurement", "supply chain"]],
+  ["supply", ["vendor onboarding", "onboard a new vendor", "onboard a vendor", "procurement", "supply chain", "inventory management", "stock levels", "warehouse management"]],
+  ["software", ["analytics dashboard", "business dashboard", "customer support", "support automation", "chatbot", "helpdesk", "crm", "saas"]],
 ];
 const DOMAIN: [Scene, string[]][] = [
   ["restaurant", ["restaurant", "cafe", "café", "bakery", "bakeries", "cake", "food", "kitchen", "menu", "catering", "dhaba", "bistro", "coffee", "pizza", "chef", "dining", "cloud kitchen"]],

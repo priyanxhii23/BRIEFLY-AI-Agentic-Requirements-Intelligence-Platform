@@ -51,6 +51,21 @@ def _event(kind: str, **data: Any) -> dict[str, Any]:
     return {"type": kind, **data}
 
 
+async def clarify_stream(request: str, llm: LLM, kb: KnowledgeBase) -> AsyncIterator[dict[str, Any]]:
+    """Same work as `clarify`, announcing each real stage as it starts so the interface can say what is happening."""
+    sentences = segment_request(request)
+    ctx = AgentContext(request=request, sentences=sentences)
+    yield _event("stage", stage="reading", label="Getting to know your idea")
+    prelim = await preliminary.run(ctx, llm)
+    yield _event("stage", stage="retrieving", label="Finding the details that matter")
+    ctx.knowledge = await asyncio.to_thread(kb.retrieve, f"{prelim.project_type}. {prelim.objective}. {request}", 8)
+    yield _event("stage", stage="questions", label="Preparing questions that make your brief stronger",
+                 scene=classify_scene(prelim.project_type, request))
+    questions = await clarification.generate_mcqs(ctx, llm, prelim)
+    yield _event("result", data=ClarifyResponse(preliminary=prelim, questions=questions, sentences=sentences,
+                                                knowledge_used=ctx.knowledge, scene=classify_scene(prelim.project_type, request)).model_dump())
+
+
 async def clarify(request: str, llm: LLM, kb: KnowledgeBase) -> ClarifyResponse:
     """Stages 3-4 of the product: preliminary analysis, then five personalised MCQs."""
     sentences = segment_request(request)

@@ -4,6 +4,7 @@
 import { createRequire } from "node:module";
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
 import { readFileSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,6 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const fx = (f) => readFileSync(join(here, "fixtures", f), "utf8");
 const out = process.argv[2] || join(here, "shots");
 const base = process.env.BASE_URL || "http://localhost:3000";
+const PROD = process.env.PROD === "1"; // set when testing a production build
 mkdirSync(out, { recursive: true });
 
 const errors = [];
@@ -27,15 +29,18 @@ async function setup(ctxOpts = {}, { clarifyFails = false } = {}) {
   page.analyses = () => analyses;
   const json = (f) => (r) => r.fulfill({ contentType: "application/json", body: fx(f) });
   await page.route("**/api/health", json("health.json"));
-  await page.route("**/api/clarify", async (r) => {
+  page.clarifyBodies = [];
+  await page.route("**/api/clarify/stream", async (r) => {
+    page.clarifyBodies.push(r.request().postDataJSON());
     await new Promise((s) => setTimeout(s, 2600));
     if (clarifyFails) return r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "The AI engine (Gemini) is busy right now. Please try again in a moment." }) });
-    r.fulfill({ contentType: "application/json", body: fx("clarify.json") });
+    r.fulfill({ contentType: "text/event-stream", body: fx("clarify-stream.sse") });
   });
   await page.route("**/api/decision-options", async (r) => { await new Promise((s) => setTimeout(s, 400)); json("decision-options.json")(r); });
   await page.route("**/api/scope-check", async (r) => { await new Promise((s) => setTimeout(s, 500)); json("scope-check.json")(r); });
   await page.route("**/api/deliverables", async (r) => { await new Promise((s) => setTimeout(s, 500)); json("deliverables.json")(r); });
-  await page.route("**/api/analyze", (r) => { analyses++; r.fulfill({ contentType: "text/event-stream", body: fx(analyses === 1 ? "analyze.sse" : "analyze-2.sse") }); });
+  page.analyzeBodies = [];
+  await page.route("**/api/analyze", (r) => { analyses++; page.analyzeBodies.push(r.request().postDataJSON()); r.fulfill({ contentType: "text/event-stream", body: fx(analyses === 1 ? "analyze.sse" : "analyze-2.sse") }); });
   return { ctx, page };
 }
 const shot = (page, name, full = false) => page.screenshot({ path: join(out, `${name}.png`), fullPage: full });
@@ -50,20 +55,28 @@ const view = async (page, label) => {
   await page.waitForTimeout(1300);
 };
 
-// ================= desktop, light world
+// ================= desktop, a first-time visitor (no saved theme: dark by default)
 const { page, ctx: mainCtx } = await setup({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 await page.goto(base);
-await page.evaluate(() => { localStorage.clear(); localStorage.setItem("briefly-theme", "light"); });
+await page.evaluate(() => localStorage.clear());
 await page.reload();
 await page.waitForTimeout(4000);
-await shot(page, "01-welcome-light");
-check("welcome headline", await page.getByText("Every great project begins with an").isVisible());
-check("no engine status text", (await page.getByText(/Analysis engine|engine ready/).count()) === 0);
-check("logo top-left visible", await page.locator("header img.logo-light:visible").first().isVisible());
+await shot(page, "00-landing-dark");
+check("dark theme by default", (await page.evaluate(() => document.documentElement.dataset.theme)) === "dark");
+check("welcome page first", await page.getByRole("heading", { name: /Welcome to\s*Briefly AI/i }).isVisible());
+check("tagline", await page.getByText("Clarity before code.").first().isVisible());
+check("welcome supporting text", await page.getByText("Every great project begins with an idea. Let's turn yours into something brilliantly clear.").isVisible());
+check("logo top-left visible", await page.locator("header img.logo-dark:visible").first().isVisible());
 check("only one logo visible in header", (await page.locator("header img:visible").count()) === 1);
-check("logo is large (>= 160px wide)", (await page.locator("header img.logo-light:visible").first().boundingBox()).width >= 160);
+check("logo is large (>= 190px wide)", (await page.locator("header img:visible").first().boundingBox()).width >= 190);
 check("3D canvas rendered", (await page.locator("canvas").count()) > 0);
 check("no particle canvas background", (await page.locator("canvas.fixed").count()) === 0);
+if (PROD) check("no Next.js dev indicator in production", (await page.locator("nextjs-portal").count()) === 0);
+await page.getByRole("button", { name: "Enter BRIEFLY AI" }).click();
+await page.waitForTimeout(2500);
+await shot(page, "01-journey-dark");
+check("journey page after welcome", await page.getByText("Every great project begins with an").isVisible());
+check("no engine status text", (await page.getByText(/Analysis engine ready|engine ready/).count()) === 0);
 
 await page.getByRole("button", { name: "Discover BRIEFLY AI" }).click();
 await page.waitForTimeout(600);
@@ -72,27 +85,71 @@ await page.getByRole("button", { name: "Close" }).click();
 await page.getByRole("button", { name: "Start your journey" }).first().click();
 await page.waitForTimeout(1500);
 check("input headline", await page.getByText("What are we dreaming up").isVisible());
-check("ten inspirations", (await page.getByRole("button", { name: /^Use the .* example$/ }).count()) === 10);
+const examples = ["Bakery Website", "College Technology Festival", "Vendor Onboarding System", "Product Marketing Campaign", "Telemedicine Platform", "E-commerce Marketplace", "Event Management Platform", "Inventory Management System", "Business Analytics Dashboard", "Customer Support Automation"];
+check("ten example prompts", (await page.getByRole("button", { name: /^Use the .* example$/ }).count()) === 10);
+let allExamples = true;
+for (const e of examples) allExamples = allExamples && (await page.getByRole("button", { name: `Use the ${e} example` }).count()) === 1;
+check("example list matches the brief", allExamples);
 check("submit disabled when empty", await page.getByRole("button", { name: "Bring it to life" }).isDisabled());
-await page.getByRole("button", { name: "Use the College Tech Fest example" }).click();
-await page.waitForTimeout(2500);
-check("inspiration fills but does not submit", (await page.getByLabel("Describe your project idea").inputValue()).includes("1,500 students") && await page.getByText("What are we dreaming up").isVisible());
+await page.getByRole("button", { name: "Use the Bakery Website example" }).click();
+await page.waitForTimeout(1200);
+check("examples use INR", (await page.getByLabel("Describe your project idea").inputValue()).includes("₹50,000–₹1,00,000"));
+check("world adapts to bakery", await page.getByText("The world now shows: Café corner").count() === 1);
+await page.getByRole("button", { name: "Use the College Technology Festival example" }).click();
+await page.waitForTimeout(2000);
+check("inspiration fills but does not submit", (await page.getByLabel("Describe your project idea").inputValue()).includes("₹3,00,000") && await page.getByText("What are we dreaming up").isVisible());
 check("world adapts to campus while typing", await page.getByText("The world now shows: Campus green").count() === 1);
+// The person rewrites the budget in US dollars; that currency must be preserved end to end.
+await page.getByLabel("Describe your project idea").fill("We are organising a college technology festival in March for approximately 1,500 students. It should include a hackathon, workshops and a cultural night. We have some interested sponsors, but no venue has been booked yet. We are considering a combination of campus and outdoor spaces. The budget is under $5,000.");
+await page.waitForTimeout(1200);
 await shot(page, "03-input-techfest");
 await page.getByRole("button", { name: "Bring it to life" }).click();
 await page.getByText("Reading your request").waitFor({ timeout: 15000 });
-check("thinking message", (await page.getByRole("heading", { name: /getting to know your idea|details that matter|still open|questions that will make/ }).count()) > 0);
+check("thinking message from real stage", (await page.getByRole("heading", { name: /Getting to know your idea/ }).count()) > 0);
 await shot(page, "04-thinking");
+check("original request reaches the backend unchanged", page.clarifyBodies[0]?.request === "We are organising a college technology festival in March for approximately 1,500 students. It should include a hackathon, workshops and a cultural night. We have some interested sponsors, but no venue has been booked yet. We are considering a combination of campus and outdoor spaces. The budget is under $5,000.");
 await page.getByRole("button", { name: "Start the questions" }).waitFor({ timeout: 10000 });
 await page.getByRole("button", { name: "Start the questions" }).click();
 await page.waitForTimeout(800);
 check("question counter", await page.getByText("Question 1 of 5").isVisible());
-await shot(page, "05-question-1");
-const picks = ["Both campus and outdoor spaces", "Free online registration", "Not decided yet", "Scale the festival down", "Student cultural committee"];
-for (const p of picks) { await page.getByRole("radio", { name: new RegExp(p) }).first().click(); await page.waitForTimeout(1100); }
+check("multi-select question says so", await page.getByText("Choose all that apply").isVisible());
+await page.getByRole("checkbox", { name: /Campus auditorium and halls/ }).click();
+await page.getByRole("checkbox", { name: /Outdoor grounds/ }).click();
+await page.waitForTimeout(500);
+check("two options selected together", (await page.getByRole("checkbox", { name: /Campus auditorium/ }).getAttribute("aria-checked")) === "true" && (await page.getByRole("checkbox", { name: /Outdoor grounds/ }).getAttribute("aria-checked")) === "true");
+await page.getByRole("checkbox", { name: /Sports complex/ }).click();
+await page.getByRole("checkbox", { name: /Sports complex/ }).click();
+check("options can be deselected", (await page.getByRole("checkbox", { name: /Sports complex/ }).getAttribute("aria-checked")) === "false");
+await shot(page, "05-question-1-multi");
+await page.getByRole("button", { name: "Next question" }).click();
+await page.waitForTimeout(1000);
+check("single-choice question says so", await page.getByText("Choose one").isVisible());
+await page.getByRole("radio", { name: /Free online registration/ }).click();
+await page.waitForTimeout(1300);
+await page.getByRole("checkbox", { name: /Mostly prizes and food/ }).click();
+await page.getByRole("checkbox", { name: /Not decided yet/ }).click();
+check("not decided yet clears other choices", (await page.getByRole("checkbox", { name: /Mostly prizes and food/ }).getAttribute("aria-checked")) === "false");
+await page.getByRole("button", { name: "Next question" }).click();
+await page.waitForTimeout(1000);
+await page.getByRole("button", { name: "Skip for now" }).click();
+await page.waitForTimeout(1000);
+await page.getByRole("radio", { name: /Other/ }).click();
+await page.getByLabel("Your answer").fill("Student council with faculty support");
+await page.getByRole("button", { name: "+ Add extra context" }).click();
+await page.getByLabel("Extra context (optional)").fill("Faculty sign off on safety");
+await page.getByRole("button", { name: "Save" }).click();
+await page.waitForTimeout(1200);
+check("review lists answers", await page.getByText("Campus auditorium and halls, Outdoor grounds").isVisible() && await page.getByText("Not answered").isVisible());
+check("unanswered notice", await page.getByText(/Unanswered questions stay open/).isVisible());
 await shot(page, "06-questions-done");
 await page.getByRole("button", { name: "Build my brief" }).click();
 await page.getByText(/Agent council ·/).first().waitFor({ timeout: 15000 });
+{
+  const sent = page.analyzeBodies[0]?.answers ?? [];
+  check("multi-select answers sent as arrays", JSON.stringify(sent[0]?.selected) === JSON.stringify(["Campus auditorium and halls", "Outdoor grounds"]));
+  check("skipped question sent empty", Array.isArray(sent[3]?.selected) && sent[3].selected.length === 0);
+  check("custom answer and context sent", sent[4]?.other_text === "Student council with faculty support" && sent[4]?.note === "Faculty sign off on safety");
+}
 await page.waitForTimeout(400);
 await shot(page, "07-agents");
 await page.getByRole("button", { name: "Open the brief" }).waitFor({ timeout: 20000 });
@@ -114,6 +171,20 @@ await firstItem.fill("Festival held in the second week of March");
 await page.getByRole("button", { name: "Copy brief" }).click();
 await page.waitForTimeout(400);
 check("copy brief includes edit", (await page.evaluate(() => navigator.clipboard.readText())).includes("second week of March"));
+{
+  const dl = page.waitForEvent("download", { timeout: 30000 });
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  const file = await dl;
+  const path = join(out, file.suggestedFilename());
+  await file.saveAs(path);
+  const head = readFileSync(path).subarray(0, 5).toString();
+  const txt = execFileSync("pdftotext", ["-layout", path, "-"]).toString();
+  check("PDF is a real PDF", head === "%PDF-" && file.suggestedFilename().endsWith(".pdf"));
+  check("PDF has the latest edit", txt.includes("second week of March"));
+  check("PDF has all sections", ["Project overview", "Original request", "Clarification questions and answers", "Confirmed requirements", "Unclear requirements", "Missing decisions", "Contradictions", "Technical risks", "Dependencies", "Deliverables checklist", "Suggested next steps"].every((h) => txt.includes(h)));
+  check("PDF has page numbers and branding", /Page 1 of \d+/.test(txt) && txt.includes("BRIEFLY AI") && txt.includes("Clarity before code"));
+  check("PDF preserves the user's currency", txt.includes("$5,000"));
+}
 await page.getByRole("button", { name: "Show details" }).first().click();
 await page.waitForTimeout(300);
 await shot(page, "11-brief-full", true);
@@ -179,28 +250,42 @@ check("history shows a change", await page.getByText(/Venue: main auditorium plu
 await page.getByRole("button", { name: "Back" }).click();
 await page.waitForTimeout(1000);
 
-// ================= theme wave to the dark world, state preserved
-await page.getByRole("button", { name: "Travel to the dark world" }).click();
-await page.waitForTimeout(450);
-await shot(page, "21-theme-wave-mid");
+// ================= staged theme transition to the light world, state preserved
+await page.getByRole("button", { name: "Travel to the light world" }).click();
+await page.waitForTimeout(120);
+check("theme transition is staged", await page.evaluate(() => document.documentElement.classList.contains("theme-seq")));
+await page.waitForTimeout(300);
+await shot(page, "21-theme-transition-mid");
 await page.waitForTimeout(1600);
-check("dark theme applied", (await page.evaluate(() => document.documentElement.dataset.theme)) === "dark");
-check("dark logo visible", await page.locator("header img.logo-dark:visible").first().isVisible());
+check("light theme applied", (await page.evaluate(() => document.documentElement.dataset.theme)) === "light");
+check("staged transition finishes", !(await page.evaluate(() => document.documentElement.classList.contains("theme-seq"))));
+check("light logo visible", await page.locator("header img.logo-light:visible").first().isVisible());
 check("page preserved across theme change", await page.getByText(/whole project at a glance/).isVisible());
 await view(page, "Clarity World");
 await page.waitForTimeout(2500);
-await shot(page, "22-world-dark");
+await shot(page, "22-world-light");
 await view(page, "Brief Studio");
-await shot(page, "23-brief-dark");
+await shot(page, "23-brief-light");
 await view(page, "Decision Quest");
-await shot(page, "24-decisions-dark");
+await shot(page, "24-decisions-light");
 await page.getByRole("button", { name: "BRIEFLY AI home" }).click();
 await page.waitForTimeout(3000);
-await shot(page, "25-welcome-dark");
+await shot(page, "25-landing-light");
 await page.reload();
 await page.waitForTimeout(1500);
-check("theme persists after refresh", (await page.evaluate(() => document.documentElement.dataset.theme)) === "dark");
+check("chosen theme persists after refresh", (await page.evaluate(() => document.documentElement.dataset.theme)) === "light");
+await page.getByRole("button", { name: "Enter BRIEFLY AI" }).click();
+await page.waitForTimeout(1500);
 check("resume offered after refresh", await page.getByRole("button", { name: "Continue your last brief" }).isVisible());
+await page.getByRole("button", { name: "Continue your last brief" }).click();
+await page.getByRole("button", { name: "Open the brief" }).waitFor({ timeout: 20000 });
+await page.getByRole("button", { name: "Start a New Journey" }).click();
+await page.waitForTimeout(1500);
+check("Start a New Journey returns to the welcome page", await page.getByRole("heading", { name: /Welcome to\s*Briefly AI/i }).isVisible());
+await page.getByRole("button", { name: "History" }).click();
+await page.waitForTimeout(1200);
+check("history keeps the earlier project after a new journey", await page.getByText("College Technology Festival").first().isVisible());
+check("new journey cleared the active project", !(await page.getByText("Open now").count()));
 
 await mainCtx.close(); // stop its 3D rendering so the next scenarios get the CPU
 
@@ -209,11 +294,13 @@ const err = await setup({ viewport: { width: 1280, height: 820 } }, { clarifyFai
 await err.page.goto(base);
 await err.page.evaluate(() => { localStorage.clear(); localStorage.setItem("briefly-theme", "light"); });
 await err.page.reload();
+await err.page.getByRole("button", { name: "Enter BRIEFLY AI" }).click();
+await err.page.waitForTimeout(1200);
 await err.page.getByRole("button", { name: "Start your journey" }).first().click();
 await err.page.waitForTimeout(900);
 await err.page.getByLabel("Describe your project idea").fill("hi");
 check("too-short input blocked", await err.page.getByRole("button", { name: "Bring it to life" }).isDisabled());
-await err.page.getByRole("button", { name: "Use the Healthcare Platform example" }).click();
+await err.page.getByRole("button", { name: "Use the Telemedicine Platform example" }).click();
 await err.page.getByRole("button", { name: "Bring it to life" }).click();
 await err.page.locator("p[role=alert]").waitFor({ timeout: 25000 });
 await shot(err.page, "26-error-state");
@@ -226,19 +313,27 @@ await mob.page.goto(base);
 await mob.page.evaluate(() => { localStorage.clear(); localStorage.setItem("briefly-theme", "light"); });
 await mob.page.reload();
 await mob.page.waitForTimeout(3500);
-await shot(mob.page, "27-mobile-welcome", true);
-await mob.page.getByRole("button", { name: "Start your journey" }).first().click();
-await mob.page.waitForTimeout(1200);
-await mob.page.getByRole("button", { name: "Use the College Tech Fest example" }).click();
-await mob.page.getByRole("button", { name: "Bring it to life" }).click();
+await shot(mob.page, "27-mobile-landing", true);
+const tap = async (loc) => { await loc.waitFor(); await loc.evaluate((e) => e.scrollIntoView({ block: "center" })); await mob.page.waitForTimeout(700); await loc.click({ force: true }); await mob.page.waitForTimeout(1100); };
+await tap(mob.page.getByRole("button", { name: "Enter BRIEFLY AI" }));
+await mob.page.waitForTimeout(800);
+await tap(mob.page.getByRole("button", { name: "Start your journey" }).first());
+await tap(mob.page.getByRole("button", { name: "Use the College Technology Festival example" }));
+await tap(mob.page.getByRole("button", { name: "Bring it to life" }));
 await mob.page.getByRole("button", { name: "Start the questions" }).click({ timeout: 40000 });
 await mob.page.waitForTimeout(700);
 await shot(mob.page, "28-mobile-question");
-for (const p of picks) { const r = mob.page.getByRole("radio", { name: new RegExp(p) }).first(); await r.waitFor(); await r.evaluate((e) => e.scrollIntoView({ block: "center" })); await mob.page.waitForTimeout(700); await r.click({ force: true }); await mob.page.waitForTimeout(1200); }
+await tap(mob.page.getByRole("checkbox", { name: /Outdoor grounds/ }));
+await tap(mob.page.getByRole("button", { name: "Next question" }));
+await tap(mob.page.getByRole("radio", { name: /Free online registration/ }));
+await tap(mob.page.getByRole("button", { name: "Skip for now" }));
+await tap(mob.page.getByRole("button", { name: "Skip for now" }));
+await tap(mob.page.getByRole("button", { name: "Skip and review" }));
 await mob.page.getByRole("button", { name: "Build my brief" }).click();
 await mob.page.getByRole("button", { name: "Open the brief" }).waitFor({ timeout: 40000 });
 await mob.page.waitForTimeout(2500);
 await shot(mob.page, "29-mobile-world", true);
+check("only one logo on mobile", (await mob.page.locator("header img:visible").count()) === 1);
 await mob.page.getByRole("button", { name: /Project views/ }).click();
 await mob.page.waitForTimeout(400);
 await mob.page.getByRole("navigation", { name: "Project views" }).getByRole("button", { name: /Brief Studio/ }).click();

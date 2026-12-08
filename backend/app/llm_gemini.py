@@ -30,6 +30,7 @@ T = TypeVar("T", bound=BaseModel)
 
 _RETRY_CODES = {429, 500, 502, 503, 504}
 _MAX_ATTEMPTS = 4
+_TIMEOUT_MS = 90_000  # per request; a stuck call becomes a clear "could not be reached" error
 
 
 class GeminiLLM:
@@ -45,7 +46,7 @@ class GeminiLLM:
             if not self.api_key:
                 raise LLMNotConfigured()
             # These models are served under the v1beta API surface.
-            self._client = genai.Client(api_key=self.api_key, http_options=types.HttpOptions(api_version="v1beta"))
+            self._client = genai.Client(api_key=self.api_key, http_options=types.HttpOptions(api_version="v1beta", timeout=_TIMEOUT_MS))
         return self._client
 
     async def structured(self, *, system: str, prompt: str, schema: type[T], effort: str | None = None) -> T:
@@ -59,7 +60,8 @@ class GeminiLLM:
         last_exc: Exception | None = None
         for attempt in range(_MAX_ATTEMPTS):
             try:
-                response = await client.aio.models.generate_content(model=self.model, contents=prompt, config=config)
+                response = await asyncio.wait_for(
+                    client.aio.models.generate_content(model=self.model, contents=prompt, config=config), timeout=_TIMEOUT_MS / 1000 + 5)
             except errors.APIError as exc:
                 code = getattr(exc, "code", None)
                 if code in _RETRY_CODES and attempt < _MAX_ATTEMPTS - 1:
@@ -69,6 +71,10 @@ class GeminiLLM:
                     await asyncio.sleep(delay)
                     continue
                 raise self._map_error(exc) from exc
+            except asyncio.TimeoutError as exc:
+                err = LLMUnavailable()
+                err.user_message = "The AI engine took too long to answer. Please try again."
+                raise err from exc
             except Exception as exc:  # network / transport
                 raise LLMUnavailable() from exc
 
@@ -86,7 +92,7 @@ class GeminiLLM:
         message = str(getattr(exc, "message", "") or exc)
         if code in (401, 403) or "API_KEY_INVALID" in message or "API key not valid" in message:
             err = LLMAuthError()
-            err.user_message = "The server's Gemini API key was rejected. Check LLM_API_KEY (or GEMINI_API_KEY) in backend/.env.local."
+            err.user_message = "The server's Gemini API key was rejected. Check LLM_API_KEY in backend/.env.local or in the hosting platform's environment variables."
             return err
         if code == 429:
             return LLMRateLimited()

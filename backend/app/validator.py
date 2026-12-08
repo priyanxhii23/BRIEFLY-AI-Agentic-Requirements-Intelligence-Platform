@@ -89,7 +89,8 @@ def build_missing(
                 MissingItem(
                     id=f"M{len(items) + 1}",
                     decision=a.question or "Open decision",
-                    what_is_missing="You answered \"Not decided yet\", so this decision is still open.",
+                    what_is_missing=("You skipped this question, so this decision is still open." if a.skipped
+                                     else "You answered \"Not decided yet\", so this decision is still open."),
                     why_it_matters="Work that depends on this decision cannot be planned with confidence.",
                     source="answer_undecided",
                 )

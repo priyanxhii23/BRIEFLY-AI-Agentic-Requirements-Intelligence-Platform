@@ -6,16 +6,20 @@
    "Equal thirds"
   ],
   "M2": [
+   "Option A",
+   "Option B"
+  ],
+  "M3": [
    "Main auditorium plus sports ground",
    "Two lecture halls and the lawn",
    "Rent an external hall"
   ],
-  "M3": [
+  "M4": [
    "Move indoors to the gym",
    "Rent a large tent",
    "Reschedule within the week"
   ],
-  "M4": [
+  "M5": [
    "Student council and campus security",
    "Hire event security",
    "Faculty committee approves"

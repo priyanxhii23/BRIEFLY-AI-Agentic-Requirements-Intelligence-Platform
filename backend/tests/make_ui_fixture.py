@@ -38,8 +38,8 @@ REQUEST = (
 )
 
 QUESTIONS = [
-    ("Where should the main events take place?", "No venue is booked, and the hackathon and cultural night need different spaces.",
-     ["Campus auditorium and halls", "Outdoor grounds", "Both campus and outdoor spaces"]),
+    ("Which spaces should the festival use?", "No venue is booked, and the hackathon and cultural night need different spaces.",
+     ["Campus auditorium and halls", "Outdoor grounds", "Sports complex"]),
     ("How will students register?", "1,500 people need a clear way to sign up and check in.",
      ["Free online registration", "Paid tickets", "Free for students, paid for outsiders"]),
     ("How should the budget be split?", "Under $5,000 has to cover venue, food, prizes and production.",
@@ -85,7 +85,8 @@ def outputs(second: bool) -> dict:
         ExtractedRequirement(category="audience", statement="About 1,500 student attendees", evidence=[Quote(unit_id="S1", quote="approximately 1,500 students")]),
         ExtractedRequirement(category="feature", statement="Hackathon, workshops and a cultural night", evidence=[Quote(unit_id="S2", quote="a hackathon, workshops and a cultural night")]),
         ExtractedRequirement(category="budget", statement="Total budget under $5,000", evidence=[Quote(unit_id="S5", quote="The budget is under $5,000")]),
-        ExtractedRequirement(category="feature", statement="Events across campus and outdoor spaces", evidence=[Quote(unit_id="A1", quote="Both campus and outdoor spaces")]),
+        ExtractedRequirement(category="feature", statement="Events across campus halls and outdoor grounds", evidence=[Quote(unit_id="A1", quote="Campus auditorium and halls; Outdoor grounds")]),
+        ExtractedRequirement(category="responsibility", statement="Student council runs the cultural night with faculty support", evidence=[Quote(unit_id="A5", quote="Student council with faculty support")]),
         # An invented requirement: its quote is not in the request, so the gate must downgrade it.
         ExtractedRequirement(category="feature", statement="Live streaming of every session", evidence=[Quote(unit_id="S2", quote="live stream all sessions")]),
     ]
@@ -103,7 +104,8 @@ def outputs(second: bool) -> dict:
             objective="Run a March technology festival for about 1,500 students", project_type="college technology festival",
             explicit_requirements=["hackathon", "workshops", "cultural night"], vague_expressions=["some interested sponsors"],
             missing_decisions=["venue", "registration"], possible_contradictions=["1,500 students on under $5,000"], needs_clarification=["venue"]),
-        MCQSet: MCQSet(questions=[MCQOut(question=q, why=w, addresses="x", options=o, allow_other=True, include_not_decided=True) for q, w, o in QUESTIONS]),
+        MCQSet: MCQSet(questions=[MCQOut(question=q, why=w, addresses="x", options=o, allow_other=True, include_not_decided=True,
+                                         multi_select=(i in (0, 2))) for i, (q, w, o) in enumerate(QUESTIONS)]),
         IntentOutput: IntentOutput(project_title="College Technology Festival", overview="A three-part technology festival for about 1,500 students in March: a hackathon, workshops and a cultural night.",
                                    objective="Run a March technology festival for about 1,500 students", intended_outcomes=["a well-attended festival"],
                                    project_type="college technology festival", audience="College students"),
@@ -166,10 +168,14 @@ def main(out_dir: str) -> None:
         clar = c.post("/api/clarify", json={"request": REQUEST}).json()
         assert clar["scene"] == "campus", clar["scene"]
         (out / "clarify.json").write_text(json.dumps(clar, indent=1))
+        with c.stream("POST", "/api/clarify/stream", json={"request": REQUEST}) as r:
+            (out / "clarify-stream.sse").write_text("".join(line + "\n" for line in r.iter_lines()))
         qs = clar["questions"]
-        picks = ["Both campus and outdoor spaces", "Free online registration", "Not decided yet", "Scale the festival down", "Student cultural committee"]
+        # Q1 multi-select (two spaces), Q2 single, Q3 "Not decided yet", Q4 skipped, Q5 "Other" with the person's own words.
+        picks = [(["Campus auditorium and halls", "Outdoor grounds"], None), (["Free online registration"], None), (["Not decided yet"], None),
+                 ([], None), (["Other"], "Student council with faculty support")]
         body = {"request": REQUEST, "preliminary": clar["preliminary"],
-                "answers": [{"question_id": q["id"], "question": q["question"], "selected": p} for q, p in zip(qs, picks)]}
+                "answers": [{"question_id": q["id"], "question": q["question"], "selected": p, "other_text": o} for q, (p, o) in zip(qs, picks)]}
         _, first = run(c, body)
         wire_risks(llm, first)
         sse, res = run(c, body)

@@ -24,15 +24,16 @@
  "questions": [
   {
    "id": "Q1",
-   "question": "Where should the main events take place?",
+   "question": "Which spaces should the festival use?",
    "why": "No venue is booked, and the hackathon and cultural night need different spaces.",
    "options": [
     "Campus auditorium and halls",
     "Outdoor grounds",
-    "Both campus and outdoor spaces",
+    "Sports complex",
     "Not decided yet"
    ],
    "allow_other": true,
+   "multi_select": true,
    "addresses": "x"
   },
   {
@@ -46,6 +47,7 @@
     "Not decided yet"
    ],
    "allow_other": true,
+   "multi_select": false,
    "addresses": "x"
   },
   {
@@ -59,6 +61,7 @@
     "Not decided yet"
    ],
    "allow_other": true,
+   "multi_select": true,
    "addresses": "x"
   },
   {
@@ -72,6 +75,7 @@
     "Not decided yet"
    ],
    "allow_other": true,
+   "multi_select": false,
    "addresses": "x"
   },
   {
@@ -85,6 +89,7 @@
     "Not decided yet"
    ],
    "allow_other": true,
+   "multi_select": false,
    "addresses": "x"
   }
  ],
@@ -95,7 +100,9 @@
    "text": "We are organising a college technology festival in March for approximately 1,500 students.",
    "start": 0,
    "end": 90,
-   "question": null
+   "question": null,
+   "undecided": false,
+   "skipped": false
   },
   {
    "id": "S2",
@@ -103,7 +110,9 @@
    "text": "It should include a hackathon, workshops and a cultural night.",
    "start": 91,
    "end": 153,
-   "question": null
+   "question": null,
+   "undecided": false,
+   "skipped": false
   },
   {
    "id": "S3",
@@ -111,7 +120,9 @@
    "text": "We have some interested sponsors, but no venue has been booked yet.",
    "start": 154,
    "end": 221,
-   "question": null
+   "question": null,
+   "undecided": false,
+   "skipped": false
   },
   {
    "id": "S4",
@@ -119,7 +130,9 @@
    "text": "We are considering a combination of campus and outdoor spaces.",
    "start": 222,
    "end": 284,
-   "question": null
+   "question": null,
+   "undecided": false,
+   "skipped": false
   },
   {
    "id": "S5",
@@ -127,7 +140,9 @@
    "text": "The budget is under $5,000.",
    "start": 285,
    "end": 312,
-   "question": null
+   "question": null,
+   "undecided": false,
+   "skipped": false
   }
  ],
  "knowledge_used": [

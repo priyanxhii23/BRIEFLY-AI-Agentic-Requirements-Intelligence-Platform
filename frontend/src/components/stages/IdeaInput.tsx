@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Briefcase, CakeSlice, Feather, GraduationCap, HeartPulse, Megaphone, PartyPopper, Plane, Rocket, ShoppingBag, Truck,
+  BarChart3, Boxes, CakeSlice, Feather, GraduationCap, Headset, HeartPulse, Megaphone, PartyPopper, ShoppingBag, Truck,
 } from "lucide-react";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { burstFrom } from "@/lib/burst";
@@ -14,16 +14,16 @@ import { SCENE_LABEL } from "../world/IdeaIsland";
 
 /** Ten starting points. Clicking one fills the canvas so it can be edited; it is never submitted automatically. */
 export const INSPIRATIONS: { title: string; Icon: typeof Feather; text: string }[] = [
-  { title: "Bakery Website", Icon: CakeSlice, text: "We run three bakeries and need a modern website. Customers should order custom cakes online and pay through UPI. Orders are pickup-only for now, but customers should also track their delivery. Maybe a loyalty programme. Staff should update prices." },
-  { title: "College Tech Fest", Icon: GraduationCap, text: "We are organising a college technology festival in March for approximately 1,500 students. It should include a hackathon, workshops and a cultural night. We have some interested sponsors, but no venue has been booked yet. We are considering a combination of campus and outdoor spaces. The budget is under $5,000." },
-  { title: "Vendor Onboarding", Icon: Truck, text: "We need to onboard a new packaging vendor for our three warehouses before the festive season. They should deliver weekly and payments should follow our usual terms. Quality checks are needed but we haven't agreed who does them." },
-  { title: "Product Launch", Icon: Rocket, text: "Product launch for our new smart water bottle in two months. We want a launch event, a landing page with pre-orders and press coverage. The price isn't final and we're unsure whether to launch online-only or in stores too." },
-  { title: "Marketing Campaign", Icon: Megaphone, text: "Launch campaign for our new cold-brew coffee. Make it feel premium but fun, target young professionals, mostly Instagram. Budget is flexible-ish and we'd like influencers involved." },
-  { title: "Healthcare Platform", Icon: HeartPulse, text: "A telemedicine platform for our clinic so patients can book appointments, have video consultations and see prescriptions. Doctors need a simple schedule view. We must keep patient data private, but we don't know which regulations apply." },
-  { title: "E-commerce Store", Icon: ShoppingBag, text: "An online store for our handmade jewellery with a cart, checkout and order tracking. We ship within the country for now, maybe international later. We want customers to leave reviews and we need an easy way to add new products." },
-  { title: "Travel Planning Platform", Icon: Plane, text: "A travel planning platform where people build trip itineraries, compare hotels and share plans with friends. We'd like booking eventually, but we haven't decided whether to partner with an agency or build it ourselves." },
-  { title: "Business Operations System", Icon: Briefcase, text: "A system to run our cleaning business operations: scheduling staff, tracking jobs, invoicing clients and seeing weekly reports. Staff should use it on their phones. We currently use spreadsheets and WhatsApp." },
-  { title: "Event Management Platform", Icon: PartyPopper, text: "A platform to manage our community events: event pages, ticket sales, check-in at the door and volunteer sign-ups. Some events are free and some paid. We're not sure how refunds should work." },
+  { title: "Bakery Website", Icon: CakeSlice, text: "We run three bakeries in Pune and need a modern website. Customers should order custom cakes online and pay through UPI. Orders are pickup-only for now, but customers should also track their delivery. Maybe a loyalty programme. Staff should update prices. Our budget is around ₹50,000–₹1,00,000." },
+  { title: "College Technology Festival", Icon: GraduationCap, text: "We are organising a college technology festival in March for approximately 1,500 students. It should include a hackathon, workshops and a cultural night. We have some interested sponsors, but no venue has been booked yet. We are considering a combination of campus and outdoor spaces. The budget is under ₹3,00,000." },
+  { title: "Vendor Onboarding System", Icon: Truck, text: "We need a vendor onboarding system for our three warehouses. New vendors should submit GST and bank details, upload documents and get approved before the festive season. Payments should follow our usual terms. Quality checks are needed but we haven't agreed who does them." },
+  { title: "Product Marketing Campaign", Icon: Megaphone, text: "Launch campaign for our new cold-brew coffee. Make it feel premium but fun, target young professionals in metro cities, mostly Instagram and YouTube. We'd like a few influencers involved. Budget is roughly ₹1,00,000+ but flexible." },
+  { title: "Telemedicine Platform", Icon: HeartPulse, text: "A telemedicine platform for our clinic so patients can book appointments, have video consultations and see prescriptions. Doctors need a simple schedule view. Patients should pay consultation fees online. We must keep patient data private, but we don't know which regulations apply." },
+  { title: "E-commerce Marketplace", Icon: ShoppingBag, text: "An online marketplace where local artisans sell handmade jewellery and home decor. Sellers list products and manage orders; buyers use a cart, checkout and order tracking. We ship within India for now, maybe international later. Commission per sale is undecided." },
+  { title: "Event Management Platform", Icon: PartyPopper, text: "A platform to manage our community events: event pages, ticket sales, check-in at the door and volunteer sign-ups. Some events are free and some paid, with tickets around ₹200–₹1,500. We're not sure how refunds should work." },
+  { title: "Inventory Management System", Icon: Boxes, text: "An inventory management system for our chain of five pharmacies. Track stock levels and expiry dates, raise purchase orders when stock runs low, and move stock between stores. Staff use phones and a few desktops. Some suppliers send invoices on paper." },
+  { title: "Business Analytics Dashboard", Icon: BarChart3, text: "A business analytics dashboard for our D2C clothing brand. Show daily sales, returns, ad spend and inventory in one place, pulling from Shopify, Razorpay and Meta ads. The founders want a weekly email summary. We are not sure who will maintain the data connections." },
+  { title: "Customer Support Automation", Icon: Headset, text: "Automate customer support for our electronics store. A chatbot on WhatsApp and the website should answer order-status and warranty questions, and hand over to a human agent when needed. Support runs in English and Hindi. We handle about 300 queries a day." },
 ];
 export const MAX_CHARS = 6000;
 export const MIN_CHARS = 15;

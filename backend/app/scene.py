@@ -26,7 +26,10 @@ _FORM: list[tuple[str, tuple[str, ...]]] = [
     ("marketing", ("campaign", "social media plan", "influencer", "advertising", "brand awareness")),
     ("product", ("product launch", "launch our product", "launching our product", "new product launch", "unveil")),
     ("event", ("wedding", "conference", "concert", "summit", "exhibition", "trade show", "gala")),
-    ("supply", ("vendor onboarding", "onboard a new vendor", "onboard a vendor", "procurement", "supply chain")),
+    ("supply", ("vendor onboarding", "onboard a new vendor", "onboard a vendor", "procurement", "supply chain", "inventory management",
+                "stock levels", "warehouse management")),
+    ("software", ("analytics dashboard", "business dashboard", "customer support", "support automation", "chatbot", "helpdesk",
+                  "crm", "saas")),
 ]
 
 _DOMAIN: list[tuple[str, tuple[str, ...]]] = [

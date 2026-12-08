@@ -15,18 +15,15 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f2fc" },
-    { media: "(prefers-color-scheme: dark)", color: "#24101f" },
-  ],
+  themeColor: "#24101f",
 };
 
-// Applies the saved (or system) theme before first paint to avoid a flash.
-const themeScript = `(function(){try{var t=localStorage.getItem('briefly-theme');if(!t){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){}})();`;
+// Applies the saved theme before first paint (no flash). New visitors start in the dark world.
+const themeScript = `(function(){var t='dark';try{var s=localStorage.getItem('briefly-theme');if(s==='light'||s==='dark')t=s}catch(e){}document.documentElement.dataset.theme=t})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${serif.variable} ${body.variable} ${label.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="dark" className={`${serif.variable} ${body.variable} ${label.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

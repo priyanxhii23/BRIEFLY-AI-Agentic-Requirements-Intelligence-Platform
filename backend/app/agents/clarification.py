@@ -23,8 +23,11 @@ Rules:
 - Never ask about something the request already answers clearly.
 - Prioritise decisions that change the outcome the most (scope, audience, fulfilment, budget, timing, ownership).
 - Use plain, friendly language. No jargon; the person may not be technical.
-- Give 3 to 5 meaningful, mutually exclusive options. Do NOT write "Other" or "Not decided yet" as options;
+- Give 3 to 5 meaningful options. Do NOT write "Other" or "Not decided yet" as options;
   instead set allow_other and include_not_decided, which the interface adds automatically.
+- multi_select: true when several options can sensibly be chosen together (channels, features, audiences,
+  payment methods); false when the options exclude each other (one date, one owner, one budget range).
+- Budget options must follow the <currency> note (INR ranges such as ₹25,000-₹50,000 unless another currency was used).
 - why: one short sentence explaining why the answer matters.
 - addresses: which open point it resolves.
 The knowledge-base items show decisions that are typical for this kind of request; use them for inspiration only."""
@@ -37,6 +40,7 @@ class MCQOut(BaseModel):
     options: list[str]
     allow_other: bool
     include_not_decided: bool
+    multi_select: bool = False
 
 
 class MCQSet(BaseModel):
@@ -54,7 +58,7 @@ def _finalise(raw: MCQSet) -> list[MCQ]:
             opts.append("Not decided yet")
         out.append(
             MCQ(id=f"Q{len(out) + 1}", question=q.question.strip(), why=q.why.strip(), options=opts,
-                allow_other=q.allow_other, addresses=q.addresses.strip())
+                allow_other=q.allow_other, multi_select=q.multi_select, addresses=q.addresses.strip())
         )
     return out
 

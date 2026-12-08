@@ -2,13 +2,14 @@
 
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { analyse, ApiError, clarify } from "@/lib/api";
+import { analyse, ApiError, clarifyStream } from "@/lib/api";
 import { BriefDoc, buildBrief } from "@/lib/brief";
 import { Project, upsertProject } from "@/lib/history";
 import { classifyScene } from "@/lib/scene";
 import { Badge, clearSession, emptySession, loadSession, MAX_VERSIONS, newId, saveSession, ScopeEntry, Session, Version } from "@/lib/session";
 import type { AnalysisResult, Answer, Scene } from "@/lib/types";
 import Atmosphere from "./Atmosphere";
+import EngineNotice from "./EngineNotice";
 import { BadgeToast } from "./Badges";
 import ThemeWave from "./ThemeWave";
 import TopBar, { View } from "./TopBar";
@@ -26,9 +27,10 @@ import IdeaInput from "./stages/IdeaInput";
 import Questions from "./stages/Questions";
 import RequirementGraph from "./stages/RequirementGraph";
 import Thinking from "./stages/Thinking";
+import Landing from "./stages/Landing";
 import Welcome from "./stages/Welcome";
 
-type Stage = "welcome" | "input" | "thinking" | "questions" | "analysing" | "results" | "history";
+type Stage = "landing" | "welcome" | "input" | "thinking" | "questions" | "analysing" | "results" | "history";
 
 const fade = {
   initial: { opacity: 0, y: 22, filter: "blur(8px)" },
@@ -46,8 +48,9 @@ const SCOPE_Q = "Additional requirement accepted into scope";
 
 export default function Experience() {
   const ready = useSyncExternalStore(noopSubscribe, () => true, () => false);
-  const [stage, setStage] = useState<Stage>("welcome");
-  const [back, setBack] = useState<Stage>("welcome");
+  const [stage, setStage] = useState<Stage>("landing");
+  const [back, setBack] = useState<Stage>("landing");
+  const [clarifyStage, setClarifyStage] = useState<string>("reading");
   const [view, setView] = useState<View>("world");
   const [s, setS] = useState<Session>(() => (typeof window === "undefined" ? emptySession : loadSession()));
   const [agents, setAgents] = useState<AgentState>(initialAgents);
@@ -83,8 +86,9 @@ export default function Experience() {
     earn("explorer");
     abortRef.current?.abort();
     const ctrl = (abortRef.current = new AbortController());
+    setClarifyStage("reading");
     try {
-      const res = await clarify(s.request, ctrl.signal);
+      const res = await clarifyStream(s.request, (st) => setClarifyStage(st), ctrl.signal);
       setS((prev) => ({ ...prev, projectId: null, clarify: res, answers: {}, result: null, brief: null, resolutions: {}, decisionOptions: {}, versions: [], scopeLog: [], pack: null }));
       go("questions");
     } catch (e) {
@@ -101,13 +105,14 @@ export default function Experience() {
     go("analysing");
     abortRef.current?.abort();
     const ctrl = (abortRef.current = new AbortController());
+    // Unanswered questions are sent with an empty selection; the backend skips them.
     const answers: Answer[] = s.clarify.questions.map((q) => {
       const a = s.answers[q.id];
-      return { question_id: q.id, question: q.question, selected: a?.selected ?? "Not decided yet", other_text: a?.other };
+      return { question_id: q.id, question: q.question, selected: a?.selected ?? [], other_text: a?.other || undefined, note: a?.note || undefined };
     });
     // Decision Quest decisions and accepted Scope Guard additions travel as the user's own explicit answers.
     Object.entries(s.resolutions).slice(0, 20).forEach(([id, r]) =>
-      answers.push({ question_id: id, question: r.decision, selected: r.custom ? "Other" : r.selected, other_text: r.custom }));
+      answers.push({ question_id: id, question: r.decision, selected: [r.custom ? "Other" : r.selected], other_text: r.custom }));
     const decided = Object.keys(s.resolutions).length;
     try {
       let got = false;
@@ -137,12 +142,14 @@ export default function Experience() {
     }
   };
 
+  /** Start a New Journey: clears only the active project. Saved projects stay in History. */
   const newBrief = () => {
     abortRef.current?.abort();
+    if (s.result) upsertProject(s); // make sure the current project is saved before clearing it
     clearSession();
     setS({ ...emptySession, badges: s.badges });
     setView("world");
-    go("input");
+    go("landing");
   };
 
   const resume = () => {
@@ -177,15 +184,21 @@ export default function Experience() {
           showNav={stage === "results" && !!s.result}
           view={view}
           onView={goView}
-          onHome={() => go("welcome")}
+          onHome={() => go("landing")}
           onHistory={openHistory}
           onNew={newBrief}
-          canNew={stage !== "welcome" && !!(s.request || s.result)}
+          canNew={stage !== "landing" && !!(s.request || s.result || s.clarify)}
           openDecisions={openCount}
           historyActive={stage === "history"}
         />
+        {(stage === "welcome" || stage === "input") && <EngineNotice />}
         <main>
           <AnimatePresence mode="wait">
+            {stage === "landing" && (
+              <motion.div key="landing" {...fade}>
+                <Landing onEnter={() => go("welcome")} />
+              </motion.div>
+            )}
             {stage === "welcome" && (
               <motion.div key="welcome" {...fade}>
                 <Welcome onStart={() => go("input")} hasSession={ready && !!(s.result || s.clarify)} onResume={resume} scene={undefined} />
@@ -198,7 +211,7 @@ export default function Experience() {
             )}
             {stage === "thinking" && (
               <motion.div key="thinking" {...fade}>
-                <Thinking scene={classifyScene(s.request)} onCancel={() => { abortRef.current?.abort(); go("input"); }} />
+                <Thinking scene={classifyScene(s.request)} stage={clarifyStage} onCancel={() => { abortRef.current?.abort(); go("input"); }} />
               </motion.div>
             )}
             {stage === "questions" && s.clarify && (
@@ -224,7 +237,7 @@ export default function Experience() {
             )}
             {stage === "history" && (
               <motion.div key="history" {...fade}>
-                <History currentId={s.projectId} onOpen={openProject} onRestore={restoreVersion} onClose={() => go(back === "history" ? "welcome" : back)} />
+                <History currentId={s.projectId} onOpen={openProject} onRestore={restoreVersion} onClose={() => go(back === "history" ? "landing" : back)} />
               </motion.div>
             )}
             {stage === "results" && s.result && s.brief && (

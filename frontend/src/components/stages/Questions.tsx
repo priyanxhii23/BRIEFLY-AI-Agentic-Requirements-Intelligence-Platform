@@ -4,10 +4,24 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { burst } from "@/lib/burst";
+import type { AnswerDraft } from "@/lib/session";
 import type { MCQ } from "@/lib/types";
 import Brie from "../world/Brie";
 
-type Answers = Record<string, { selected: string; other?: string }>;
+type Answers = Record<string, AnswerDraft>;
+const UNDECIDED = "Not decided yet";
+
+/** An answer counts once something is chosen, and "Other" has its text. */
+function isAnswered(a?: AnswerDraft) {
+  if (!a || !a.selected.length) return false;
+  const rest = a.selected.filter((x) => x !== "Other");
+  return rest.length > 0 || !!a.other?.trim();
+}
+
+function summary(a?: AnswerDraft) {
+  if (!a || !a.selected.length) return "Not answered";
+  return a.selected.map((x) => (x === "Other" ? a.other?.trim() || "Other" : x)).join(", ");
+}
 
 const STOPS = [
   { x: 40, y: 104 }, { x: 170, y: 72 }, { x: 300, y: 108 }, { x: 430, y: 74 }, { x: 560, y: 100 },
@@ -56,15 +70,13 @@ function ProgressPath({ current, answered, onJump, walking }: { current: number;
 
 export default function Questions({
   questions, answers, onAnswer, onFinish, onEditIdea,
-}: { questions: MCQ[]; answers: Answers; onAnswer: (id: string, a: { selected: string; other?: string }) => void; onFinish: () => void; onEditIdea: () => void }) {
+}: { questions: MCQ[]; answers: Answers; onAnswer: (id: string, a: AnswerDraft) => void; onFinish: () => void; onEditIdea: () => void }) {
   const firstOpen = questions.findIndex((q) => !answers[q.id]);
   const [step, setStep] = useState<number>(firstOpen === -1 ? questions.length : -1); // -1 = intro
   const [dir, setDir] = useState(1);
   const [walking, setWalking] = useState(false);
-  const answered = questions.map((q) => {
-    const a = answers[q.id];
-    return !!a && (a.selected !== "Other" || !!a.other?.trim());
-  });
+  const [noteOpen, setNoteOpen] = useState<string | null>(null);
+  const answered = questions.map((q) => isAnswered(answers[q.id]));
   const count = answered.filter(Boolean).length;
 
   const go = (n: number) => {
@@ -75,26 +87,32 @@ export default function Questions({
   };
   const q = step >= 0 && step < questions.length ? questions[step] : null;
 
-  const otherDraft = q ? answers[q.id]?.other ?? "" : "";
+  const cur: AnswerDraft = q ? answers[q.id] ?? { selected: [] } : { selected: [] };
+  const otherDraft = cur.other ?? "";
+  const multi = !!q?.multi_select;
 
+  /** Single-choice questions replace the choice (and move on); multi-select questions toggle.
+   *  "Not decided yet" is always exclusive. Selecting an option again deselects it. */
   const choose = (option: string, el?: HTMLElement | null) => {
     if (!q) return;
-    if (el) {
+    const on = cur.selected.includes(option);
+    if (el && !on) {
       const r = el.getBoundingClientRect();
       burst(r.left + r.width / 2, r.top + r.height / 2, 12);
     }
-    if (option === "Other") {
-      onAnswer(q.id, { selected: "Other", other: otherDraft });
-      return;
-    }
-    onAnswer(q.id, { selected: option });
-    window.setTimeout(() => go(step + 1), 420);
+    let next: string[];
+    if (on) next = cur.selected.filter((x) => x !== option);
+    else if (option === UNDECIDED) next = [UNDECIDED];
+    else if (multi) next = [...cur.selected.filter((x) => x !== UNDECIDED), option];
+    else next = [option];
+    onAnswer(q.id, { ...cur, selected: next, other: next.includes("Other") ? cur.other : undefined });
+    if (!multi && !on && option !== "Other") window.setTimeout(() => go(step + 1), 420);
   };
 
   useEffect(() => {
     if (!q) return;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) return;
       const opts = [...q.options, ...(q.allow_other ? ["Other"] : [])];
       const n = Number(e.key);
       if (n >= 1 && n <= opts.length) choose(opts[n - 1]);
@@ -144,14 +162,17 @@ export default function Questions({
             </p>
             <h2 className="font-display text-balance mt-5 text-center text-[clamp(2rem,4vw,3.2rem)] leading-[1.08] text-ink">{q.question}</h2>
             <p className="mt-3 max-w-[56ch] text-center text-lg text-soft">{q.why}</p>
-            <div className="mt-9 grid w-full gap-3 sm:grid-cols-2" role="radiogroup" aria-label={q.question}>
+            <p className="mt-4 rounded-full bg-accent-soft px-3.5 py-1 font-label text-xs font-semibold uppercase tracking-[.14em] text-accent">
+              {multi ? "Choose all that apply" : "Choose one"}
+            </p>
+            <div className="mt-5 grid w-full gap-3 sm:grid-cols-2" role={multi ? "group" : "radiogroup"} aria-label={q.question}>
               {[...q.options, ...(q.allow_other ? ["Other"] : [])].map((opt, i) => {
-                const selected = answers[q.id]?.selected === opt;
-                const undecided = opt === "Not decided yet";
+                const selected = cur.selected.includes(opt);
+                const undecided = opt === UNDECIDED;
                 return (
                   <motion.button
                     key={opt}
-                    role="radio"
+                    role={multi ? "checkbox" : "radio"}
                     aria-checked={selected}
                     onClick={(e) => choose(opt, e.currentTarget)}
                     initial={{ opacity: 0, y: 18, rotate: i % 2 ? 1.2 : -1.2 }}
@@ -164,20 +185,20 @@ export default function Questions({
                     } ${undecided ? "italic" : ""} ${opt === "Other" || undecided ? "sm:col-span-1" : ""}`}
                   >
                     <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-sm font-bold transition-transform group-hover:rotate-6 ${selected ? "bg-white/25" : "bg-accent-soft text-ink"}`}>
-                      {selected ? <Check size={16} aria-hidden /> : undecided ? "?" : opt === "Other" ? "✎" : i + 1}
+                      {selected ? <Check size={16} aria-hidden /> : undecided ? "?" : opt === "Other" ? "✎" : multi ? <span className="h-3.5 w-3.5 rounded border-2 border-current opacity-60" /> : i + 1}
                     </span>
                     <span className="relative">{opt}</span>
-                    {selected && <motion.span layoutId={`sel-${q.id}`} className="absolute inset-0 -z-0 rounded-[22px] ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg)]" />}
+                    {selected && !multi && <motion.span layoutId={`sel-${q.id}`} className="absolute inset-0 -z-0 rounded-[22px] ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg)]" />}
                   </motion.button>
                 );
               })}
             </div>
-            {answers[q.id]?.selected === "Other" && (
+            {cur.selected.includes("Other") && (
               <motion.form
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}
                 className="mt-5 flex w-full max-w-lg gap-2"
-                onSubmit={(e) => { e.preventDefault(); if (otherDraft.trim()) { onAnswer(q.id, { selected: "Other", other: otherDraft.trim() }); go(step + 1); } }}
+                onSubmit={(e) => { e.preventDefault(); if (otherDraft.trim()) { onAnswer(q.id, { ...cur, other: otherDraft.trim() }); if (!multi) go(step + 1); } }}
               >
                 <label htmlFor="other" className="sr-only">Your answer</label>
                 <input
@@ -185,20 +206,34 @@ export default function Questions({
                   autoFocus
                   value={otherDraft}
                   maxLength={200}
-                  onChange={(e) => onAnswer(q.id, { selected: "Other", other: e.target.value })}
+                  onChange={(e) => onAnswer(q.id, { ...cur, other: e.target.value })}
                   placeholder="Type your answer"
                   className="glass flex-1 rounded-full px-5 py-3 text-ink outline-none"
                 />
                 <button disabled={!otherDraft.trim()} className="btn-primary rounded-full px-5 font-bold">Save</button>
               </motion.form>
             )}
-            <div className="mt-10 flex gap-3">
-              <button onClick={() => (step === 0 ? go(-1) : go(step - 1))} className="rounded-full px-5 py-2.5 font-semibold text-soft hover:text-ink">Back</button>
-              {answered[step] && step < questions.length - 1 && (
-                <button onClick={() => go(step + 1)} className="glass rounded-full px-5 py-2.5 font-semibold text-ink">Next question</button>
+            <div className="mt-5 w-full max-w-lg">
+              {noteOpen === q.id || cur.note ? (
+                <>
+                  <label htmlFor={`note-${q.id}`} className="font-label text-xs font-semibold uppercase tracking-[.14em] text-soft">Extra context (optional)</label>
+                  <textarea id={`note-${q.id}`} rows={2} maxLength={300} value={cur.note ?? ""} onChange={(e) => onAnswer(q.id, { ...cur, note: e.target.value })}
+                    placeholder="Anything that helps, in your own words" className="glass mt-1.5 w-full resize-none rounded-2xl px-4 py-3 text-[15px] text-ink outline-none" />
+                </>
+              ) : (
+                <button onClick={() => setNoteOpen(q.id)} className="mx-auto block text-sm font-semibold text-accent hover:underline">+ Add extra context</button>
               )}
-              {answered[step] && step === questions.length - 1 && (
-                <button onClick={() => go(questions.length)} className="glass rounded-full px-5 py-2.5 font-semibold text-ink">Review answers</button>
+            </div>
+            <div className="mt-8 flex gap-3">
+              <button onClick={() => (step === 0 ? go(-1) : go(step - 1))} className="rounded-full px-5 py-2.5 font-semibold text-soft hover:text-ink">Back</button>
+              {step < questions.length - 1 ? (
+                <button onClick={() => go(step + 1)} className={`rounded-full px-5 py-2.5 font-semibold ${answered[step] ? "btn-primary" : "glass text-ink"}`}>
+                  {answered[step] ? "Next question" : "Skip for now"}
+                </button>
+              ) : (
+                <button onClick={() => go(questions.length)} className={`rounded-full px-5 py-2.5 font-semibold ${answered[step] ? "btn-primary" : "glass text-ink"}`}>
+                  {answered[step] ? "Review answers" : "Skip and review"}
+                </button>
               )}
             </div>
             <p className="mt-4 hidden text-xs text-faint md:block">Tip: press 1–{q.options.length + (q.allow_other ? 1 : 0)} to choose.</p>
@@ -215,9 +250,9 @@ export default function Questions({
               {questions.map((qq, i) => (
                 <li key={qq.id}>
                   <button onClick={() => go(i)} className="glass flex w-full items-start justify-between gap-4 rounded-2xl px-5 py-3 text-left">
-                    <span className="text-sm text-soft">{qq.question}</span>
-                    <span className="shrink-0 text-sm font-semibold text-ink">
-                      {answers[qq.id] ? (answers[qq.id].selected === "Other" ? answers[qq.id].other || "Other" : answers[qq.id].selected) : "Not answered"}
+                    <span className="text-[15px] text-soft">{qq.question}</span>
+                    <span className="max-w-[45%] shrink-0 text-right text-[15px] font-semibold text-ink">
+                      {summary(answers[qq.id])}
                     </span>
                   </button>
                 </li>
@@ -226,12 +261,15 @@ export default function Questions({
             <motion.button
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
-              disabled={count < 5}
+              disabled={count === 0}
               onClick={onFinish}
               className="btn-primary mt-9 rounded-full px-8 py-4 text-lg font-bold"
             >
               Build my brief
             </motion.button>
+            {count > 0 && count < 5 && (
+              <p className="mt-3 text-[15px] text-soft">Unanswered questions stay open and will show up as missing decisions in your brief.</p>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

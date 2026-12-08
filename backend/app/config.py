@@ -47,6 +47,8 @@ class Settings:
     gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or _neutral_key())
     gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest"))
     cors_origins: list[str] = field(default_factory=_origins)
+    # Optional regex for extra allowed origins, e.g. Vercel preview URLs: https://briefly-ai-.*\.vercel\.app
+    cors_origin_regex: str | None = field(default_factory=lambda: os.getenv("BRIEFLY_CORS_ORIGIN_REGEX") or None)
     chroma_dir: Path = field(
         default_factory=lambda: (BACKEND_DIR / os.getenv("BRIEFLY_CHROMA_DIR", ".chroma")).resolve()
     )
@@ -80,3 +82,15 @@ def llm_credentials_present() -> bool:
 
 def active_model() -> str:
     return settings.gemini_model if settings.provider == "gemini" else settings.model
+
+
+def _secrets() -> list[str]:
+    vals = [os.getenv(k, "") for k in ("LLM_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")]
+    return [v for v in vals if len(v) >= 8]
+
+
+def redact(text: str) -> str:
+    """Remove any configured secret from a message before it is logged or sent to a browser."""
+    for v in _secrets():
+        text = text.replace(v, "[redacted]")
+    return text

@@ -45,6 +45,53 @@ export async function clarify(request: string, signal?: AbortSignal): Promise<Cl
   return res.json();
 }
 
+/** Reads a Server-Sent Events body and calls onEvent for every `data:` line. */
+async function readSSE(res: Response, onEvent: (e: unknown) => void) {
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx;
+    while ((idx = buffer.indexOf("\n\n")) >= 0) {
+      const chunk = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      const line = chunk.split("\n").find((l) => l.startsWith("data: "));
+      if (line) onEvent(JSON.parse(line.slice(6)));
+    }
+  }
+}
+
+/** Clarify with real stage updates (reading, retrieving, questions) before the five questions arrive. */
+export async function clarifyStream(request: string, onStage: (stage: string) => void, signal?: AbortSignal): Promise<ClarifyResponse> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/clarify/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ request }),
+      signal,
+    });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw networkError();
+  }
+  if (!res.ok || !res.body) throw new ApiError(await readError(res));
+  let result: ClarifyResponse | null = null;
+  let error: string | null = null;
+  await readSSE(res, (raw) => {
+    const e = raw as { type: string; stage?: string; data?: ClarifyResponse; message?: string };
+    if (e.type === "stage" && e.stage) onStage(e.stage);
+    else if (e.type === "result" && e.data) result = e.data;
+    else if (e.type === "error") error = e.message ?? "Something went wrong while reading your idea.";
+  });
+  if (error) throw new ApiError(error);
+  if (!result) throw new ApiError("Reading your idea ended without a result. Please try again.");
+  return result;
+}
+
 /** Streams real progress events from the orchestrator (Server-Sent Events over a POST). */
 export async function analyse(
   payload: { request: string; answers: Answer[]; preliminary?: Preliminary | null },

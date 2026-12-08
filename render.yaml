@@ -1,6 +1,9 @@
 # Render blueprint for the BRIEFLY AI backend (FastAPI).
-# In Render: New > Blueprint > select this repository. Then set LLM_API_KEY (secret)
-# and BRIEFLY_CORS_ORIGINS (your frontend URL) in the service's environment.
+# Render dashboard: New > Blueprint > select this repository > Apply.
+# Then open the service > Environment and set (once):
+#   LLM_API_KEY           your AI key (secret; never commit it)
+#   BRIEFLY_CORS_ORIGINS  your frontend URL, e.g. https://briefly-ai.vercel.app
+# The key is read automatically at every start. Judges never need it.
 services:
   - type: web
     name: briefly-ai-api
@@ -21,5 +24,3 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-flash-lite-latest
-      - key: BRIEFLY_EFFORT
-        value: low

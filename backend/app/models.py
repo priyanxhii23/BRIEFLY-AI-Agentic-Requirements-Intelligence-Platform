@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # ---------------------------------------------------------------- evidence units
 
@@ -27,6 +27,8 @@ class EvidenceUnit(BaseModel):
     start: Optional[int] = None  # character offsets for request sentences
     end: Optional[int] = None
     question: Optional[str] = None  # for answers: the question that was asked
+    undecided: bool = False  # for answers: the person chose "Not decided yet"
+    skipped: bool = False  # for answers: the question was left unanswered
 
 
 class Evidence(BaseModel):
@@ -45,6 +47,7 @@ class MCQ(BaseModel):
     why: str
     options: list[str]
     allow_other: bool = True
+    multi_select: bool = False  # several options can be chosen together
     addresses: str = ""  # which ambiguity / missing decision it resolves
 
 
@@ -126,10 +129,23 @@ class DeliverablesResponse(BaseModel):
 
 
 class Answer(BaseModel):
+    """One answer. `selected` may hold several options (multi-select questions); an empty
+    selection with no custom text means the question was left unanswered."""
+
     question_id: str
     question: str
-    selected: str
-    other_text: Optional[str] = None
+    selected: list[str] = []
+    other_text: Optional[str] = Field(default=None, max_length=300)
+    note: Optional[str] = Field(default=None, max_length=300)  # optional extra context in the person's words
+
+    @field_validator("selected", mode="before")
+    @classmethod
+    def _as_list(cls, v):
+        if v is None:
+            return []
+        if isinstance(v, str):
+            return [v] if v.strip() else []
+        return [str(x) for x in v if str(x).strip()][:8]
 
 
 class AnalyzeRequest(BaseModel):

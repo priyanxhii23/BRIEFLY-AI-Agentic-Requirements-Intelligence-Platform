@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Copy, Plus, RotateCcw, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { Check, Copy, FileDown, Loader2, Plus, RotateCcw, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BriefDoc, BriefItem, briefToMarkdown, buildBrief, copyText, newKey, Provenance, SECTION_META, SectionKey, sectionToMarkdown } from "@/lib/brief";
 import { burstFrom } from "@/lib/burst";
@@ -78,6 +78,20 @@ export default function BriefStudio({
     setToast(ok ? "Brief copied as Markdown" : "Copy failed. Select the text and copy it manually.");
     if (ok) onEarn();
   };
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const downloadPdf = async () => {
+    setPdfBusy(true);
+    try {
+      const { downloadBriefPdf } = await import("@/lib/pdf");
+      const name = await downloadBriefPdf(doc, result);
+      setToast(`Downloaded ${name}`);
+      onEarn();
+    } catch {
+      setToast("The PDF could not be created. Please try again.");
+    } finally {
+      setPdfBusy(false);
+    }
+  };
   const copySection = async (k: SectionKey) => {
     const ok = await copyText(sectionToMarkdown(doc, k));
     setToast(ok ? `${SECTION_META[k].title} copied` : "Copy failed.");
@@ -96,8 +110,11 @@ export default function BriefStudio({
           <button onClick={() => setConfirmRerun(true)} className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-soft transition-colors hover:bg-accent-soft hover:text-ink">
             <Wand2 size={15} aria-hidden /> Reanalyse
           </button>
-          <motion.button whileTap={{ scale: 0.95 }} onClick={(e) => { burstFrom(e.currentTarget, 14); copyAll(); }} className="btn-primary flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold">
+          <motion.button whileTap={{ scale: 0.95 }} onClick={(e) => { burstFrom(e.currentTarget, 14); copyAll(); }} className="glass flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-ink">
             <Copy size={15} aria-hidden /> Copy brief
+          </motion.button>
+          <motion.button whileTap={{ scale: 0.95 }} disabled={pdfBusy} onClick={downloadPdf} className="btn-primary flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold">
+            {pdfBusy ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <FileDown size={15} aria-hidden />} {pdfBusy ? "Preparing PDF…" : "Download PDF"}
           </motion.button>
         </div>
       </div>
@@ -141,7 +158,7 @@ export default function BriefStudio({
             </div>
           </div>
           <div>
-            <h2 className="font-display text-2xl text-ink">Your answers</h2>
+            <h2 className="font-display text-2xl text-ink">Clarification questions and answers</h2>
             <p className="mt-1 text-xs text-faint">Your explicit choices count as evidence.</p>
             <dl className="mt-3 space-y-3 text-[15px]">
               {result.answers.map((a) => (

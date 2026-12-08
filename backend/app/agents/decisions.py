@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from ..llm import LLM
 from ..models import DecisionItem
 from ..text import segment_request, render_units
+from ..currency import currency_note
 from .base import SYSTEM_BASE
 
 ROLE = """Your role: DECISION GUIDE. For each open decision listed, propose 3 or 4 realistic, mutually exclusive
@@ -29,7 +30,7 @@ class DecisionOptionSet(BaseModel):
 async def suggest(request: str, items: list[DecisionItem], llm: LLM) -> dict[str, list[str]]:
     listing = "\n".join(f"[{i.id}] {i.decision}" + (f" - {i.detail}" if i.detail else "") for i in items)
     prompt = (
-        f"<request>\n{render_units(segment_request(request))}\n</request>\n\n<open_decisions>\n{listing}\n</open_decisions>"
+        f"<request>\n{render_units(segment_request(request))}\n</request>\n{currency_note(request)}\n\n<open_decisions>\n{listing}\n</open_decisions>"
         "\n\nPropose options for each decision."
     )
     out = await llm.structured(system=SYSTEM_BASE + "\n" + ROLE, prompt=prompt, schema=DecisionOptionSet)

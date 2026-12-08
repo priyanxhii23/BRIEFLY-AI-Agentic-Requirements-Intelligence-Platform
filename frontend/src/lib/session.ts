@@ -1,6 +1,9 @@
 import type { BriefDoc } from "./brief";
 import type { AnalysisResult, ClarifyResponse } from "./types";
 
+/** An answer in progress: several options may be selected (multi-select questions). */
+export type AnswerDraft = { selected: string[]; other?: string; note?: string };
+
 export type Badge = "explorer" | "seeker" | "detective" | "architect";
 
 /** A decision resolved in Decision Quest, or an addition accepted in Scope Guard.
@@ -25,7 +28,7 @@ export type Session = {
   projectId: string | null;
   request: string;
   clarify: ClarifyResponse | null;
-  answers: Record<string, { selected: string; other?: string }>;
+  answers: Record<string, AnswerDraft>;
   result: AnalysisResult | null;
   brief: BriefDoc | null;
   badges: Badge[];
@@ -46,7 +49,14 @@ export const MAX_VERSIONS = 5;
 export function loadSession(): Session {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? { ...emptySession, ...JSON.parse(raw) } : emptySession;
+    if (!raw) return emptySession;
+    const s = { ...emptySession, ...JSON.parse(raw) } as Session;
+    // Older saves stored a single selected option as a string.
+    for (const k of Object.keys(s.answers)) {
+      const a = s.answers[k] as unknown as { selected: string | string[] };
+      if (typeof a.selected === "string") s.answers[k] = { ...s.answers[k], selected: [a.selected] };
+    }
+    return s;
   } catch {
     return emptySession;
   }

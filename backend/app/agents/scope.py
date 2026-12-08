@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from ..llm import LLM
 from ..text import render_units, segment_request
+from ..currency import currency_note
 from .base import SYSTEM_BASE
 
 Verdict = Literal["already_covered", "related", "new", "scope_expanding"]
@@ -58,7 +59,7 @@ class DeliverableSet(BaseModel):
 async def check_scope(request: str, scope: list[tuple[str, str, str]], addition: str, llm: LLM) -> ScopeVerdictOut:
     listing = "\n".join(f"[{i}] ({status}) {text}" for i, text, status in scope) or "(no items yet)"
     prompt = (
-        f"<request>\n{render_units(segment_request(request))}\n</request>\n\n<current_scope>\n{listing}\n</current_scope>\n\n"
+        f"<request>\n{render_units(segment_request(request))}\n</request>\n{currency_note(request)}\n\n<current_scope>\n{listing}\n</current_scope>\n\n"
         f"<proposed_addition>\n{addition}\n</proposed_addition>\n\nJudge the proposed addition."
     )
     out = await llm.structured(system=SYSTEM_BASE + "\n" + SCOPE_ROLE, prompt=prompt, schema=ScopeVerdictOut)
@@ -73,7 +74,7 @@ async def check_scope(request: str, scope: list[tuple[str, str, str]], addition:
 async def build_deliverables(request: str, requirements: list[tuple[str, str]], llm: LLM) -> list[DeliverableOut]:
     listing = "\n".join(f"[{i}] {text}" for i, text in requirements)
     prompt = (
-        f"<request>\n{render_units(segment_request(request))}\n</request>\n\n<confirmed_requirements>\n{listing}\n"
+        f"<request>\n{render_units(segment_request(request))}\n</request>\n{currency_note(request)}\n\n<confirmed_requirements>\n{listing}\n"
         "</confirmed_requirements>\n\nBuild the deliverables."
     )
     out = await llm.structured(system=SYSTEM_BASE + "\n" + DELIVERABLE_ROLE, prompt=prompt, schema=DeliverableSet)

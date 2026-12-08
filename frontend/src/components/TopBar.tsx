@@ -81,7 +81,7 @@ function MobileNav({ view, onChange, openDecisions }: { view: View; onChange: (v
   useDismiss(open, () => setOpen(false), [btn, panel]);
   const cur = ALL.find((v) => v.key === view)!;
   return (
-    <div className="lg:hidden">
+    <div className="xl:hidden">
       <button ref={btn} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true" aria-label={`Project views. Current: ${cur.label}`}
         className="glass flex items-center gap-2 rounded-full px-3.5 py-2.5 text-sm font-semibold text-ink">
         <cur.Icon size={16} aria-hidden className="text-accent" /> <span className="max-w-[9rem] truncate">{cur.label}</span> <ChevronDown size={14} aria-hidden />
@@ -111,14 +111,14 @@ export default function TopBar({
   canNew: boolean; openDecisions: number; historyActive: boolean; hideLogo?: boolean;
 }) {
   return (
-    <header className="relative z-40 flex items-center justify-between gap-3 px-4 py-4 md:px-8 md:py-5">
+    <header className="relative z-40 flex items-center justify-between gap-3 px-4 py-3.5 md:px-8 md:py-5">
       <button onClick={onHome} aria-label="BRIEFLY AI home" className={`shrink-0 rounded-xl transition-transform hover:scale-[1.03] active:scale-95 ${hideLogo ? "invisible" : ""}`}>
-        <span className="hidden md:block"><Logo height={44} /></span>
-        <span className="block md:hidden"><Logo height={32} /></span>
+        <span className="hidden md:block"><Logo height={54} /></span>
+        <span className="block md:hidden"><Logo height={38} /></span>
       </button>
 
       {showNav && (
-        <nav aria-label="Project views" className="glass absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 rounded-full p-1.5 lg:flex">
+        <nav aria-label="Project views" className="glass absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full p-1.5 xl:flex">
           {PRIMARY.map(({ key, label, short, Icon }) => (
             <button key={key} onClick={() => onView(key)} aria-current={view === key ? "page" : undefined} aria-label={label} title={label}
               className="relative flex items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold text-soft transition-colors hover:text-ink">
@@ -137,11 +137,12 @@ export default function TopBar({
         {showNav && <MobileNav view={view} onChange={onView} openDecisions={openDecisions} />}
         <button onClick={onHistory} aria-label="History" aria-current={historyActive ? "page" : undefined}
           className={`glass flex h-11 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-colors ${historyActive ? "text-ink ring-2 ring-[var(--accent)]" : "text-soft hover:text-ink"}`}>
-          <History size={17} aria-hidden /> <span className="hidden sm:inline">History</span>
+          <History size={17} aria-hidden /> <span className="hidden 2xl:inline">History</span>
         </button>
         {canNew && (
-          <button onClick={onNew} aria-label="New brief" className="glass hidden h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-soft transition-colors hover:text-ink sm:flex">
-            <Plus size={16} aria-hidden /> New
+          <button onClick={onNew} aria-label="Start a New Journey" title="Start a New Journey"
+            className="btn-primary flex h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold">
+            <Plus size={16} aria-hidden /> <span className="hidden sm:inline 2xl:hidden">New journey</span><span className="hidden 2xl:inline">Start a New Journey</span>
           </button>
         )}
         <ThemeToggle />
