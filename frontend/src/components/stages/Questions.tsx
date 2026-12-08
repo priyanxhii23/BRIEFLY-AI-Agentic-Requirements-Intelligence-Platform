@@ -158,7 +158,7 @@ export default function Questions({
                     animate={selected ? { opacity: 1, y: -4, rotate: 0, scale: [1, 1.06, 1] } : { opacity: 1, y: 0, rotate: 0, scale: 1 }}
                     whileHover={{ y: -6, rotate: i % 2 ? -1 : 1 }}
                     whileTap={{ scale: 0.95 }}
-                    transition={{ type: "spring", stiffness: 260, damping: 18, delay: selected ? 0 : 0.04 * i }}
+                    transition={{ type: "spring", stiffness: 260, damping: 18, delay: selected ? 0 : 0.04 * i, scale: { type: "tween", duration: 0.35, ease: "easeOut" } }}
                     className={`group relative flex min-h-[72px] items-center gap-3.5 overflow-hidden rounded-[22px] border px-5 py-4 text-left text-base font-semibold transition-colors ${
                       selected ? "border-transparent bg-[var(--accent)] text-[var(--btn-text)] shadow-[0_16px_36px_-14px_var(--glow)]" : "glass text-ink hover:border-[var(--accent)]"
                     } ${undecided ? "italic" : ""} ${opt === "Other" || undecided ? "sm:col-span-1" : ""}`}
