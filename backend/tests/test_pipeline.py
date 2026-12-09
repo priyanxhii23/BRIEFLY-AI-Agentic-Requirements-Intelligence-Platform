@@ -117,6 +117,10 @@ class StubKB:
     def build(self):
         pass
 
+    def ensure_ready(self):
+        self.waited = True
+        return True
+
     def retrieve(self, query, top_k=10):
         from app.models import KBReference
         return [KBReference(id="website-01", domain="website", category="Checklist: commerce",
@@ -388,3 +392,25 @@ def test_secrets_are_redacted(monkeypatch):
     from app.config import redact
     monkeypatch.setenv("LLM_API_KEY", "test-secret-value-123")
     assert redact("upstream said test-secret-value-123 is bad") == "upstream said [redacted] is bad"
+
+
+def test_clarify_waits_for_the_knowledge_base_before_retrieving(client):
+    """On serverless hosts the background index build can be paused; clarification must wait for it, not skip RAG."""
+    from app.main import app
+
+    class SlowKB(StubKB):
+        ready = False
+
+        def ensure_ready(self):
+            self.ready = True
+            return True
+
+        def retrieve(self, query, top_k=10):
+            assert self.ready, "retrieved before the index was ready"
+            return super().retrieve(query, top_k)
+
+    app.state.kb = SlowKB()
+    r = client.post("/api/clarify", json={"request": REQUEST})
+    assert r.status_code == 200, r.text
+    assert [k["id"] for k in r.json()["knowledge_used"]] == ["website-01"]
+    assert app.state.kb.ready
