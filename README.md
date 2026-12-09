@@ -1,14 +1,94 @@
 # BRIEFLY AI: Agentic Requirements Intelligence Platform
 
-**CLARITY BEFORE CODE.** BRIEFLY AI turns a vague, incomplete or contradictory project request into an evidence-backed, editable brief. It reads the request, asks **five questions written for that request** (with multiple selection where it makes sense), runs a **RAG-assisted six-agent analysis**, and checks every quote in code before anything is called *confirmed*.
+### 🔗 Live app: **[briefly-ai-agentic-requirements-int.vercel.app](https://briefly-ai-agentic-requirements-int.vercel.app)**
 
-> **No evidence, no confirmation.** Only your own words (the request, or your explicit answers) can confirm a requirement. Knowledge-base suggestions and AI inferences can only raise questions.
+**CLARITY BEFORE CODE.** Open the link and use it straight away: no sign-up, no API key, nothing to install.
 
-Built by **Priyanshi Sahu (Team 27)** for CodeAstra India 2026.
+| | |
+|---|---|
+| **Live app** | https://briefly-ai-agentic-requirements-int.vercel.app |
+| **Backend API** | https://briefly-ai-backend-delta.vercel.app |
+| **Health check** | https://briefly-ai-backend-delta.vercel.app/api/health |
+| **Built by** | Priyanshi Sahu · Team 27 · Individual / Solo Participant · CodeAstra India 2026 |
+
+---
+
+## What I built
+
+Most projects go wrong before any work starts, because the brief sounds clear but isn't. A client writes *"a modern website for my bakery, not too expensive"* and everyone fills the gaps with their own assumptions.
+
+I built BRIEFLY AI to catch those gaps first. You paste a rough project idea, and it:
+
+1. **Reads your request** and works out what is genuinely open in it.
+2. **Asks you five questions written for your idea**, never generic ones. You can pick several options where they can coexist, write your own answer, or say "not decided yet".
+3. **Runs six specialised AI agents** (intent, requirement extraction, ambiguity, contradictions, technical risks, follow-up questions), supported by a curated knowledge base of 127 checklist items across 8 project domains.
+4. **Checks every quote in code before anything is called *confirmed*.** A requirement is Confirmed only if the exact supporting words are found in what you wrote or chose. Everything else becomes **Unclear** or **Missing**, never assumed.
+5. **Gives you a brief you can use:** edit it, export it as a PDF, see it as a 3D world or a requirement graph, settle open decisions, and check new ideas against your scope.
+
+> **My rule for the whole system: no evidence, no confirmation.** Knowledge-base suggestions and AI guesses can only raise questions. They can never confirm a requirement.
+
+## Try it in two minutes
+
+1. Open the **[live app](https://briefly-ai-agentic-requirements-int.vercel.app)** → **Enter BRIEFLY AI** → **Start your journey**.
+2. Pick one of the ten examples (for instance **College Technology Festival**), or type your own idea, then press **Bring it to life**.
+3. Answer the five questions and press **Build my brief**. The agent council works through your request live.
+4. Explore the result:
+   - **Clarity World:** your project as 3D islands (Confirmed, Unclear, Missing, Conflicts, Risks, Dependencies).
+   - **Brief Studio:** the editable brief, with **Download PDF**.
+   - **Requirement Graph** and **Decision Quest**, where applying a decision re-runs the analysis.
+   - **Toolkit:** Health Check, Deliverable Builder, Scope Guard, Client Question Pack, Project Snapshot.
+   - **History:** every project you've made, saved in your own browser.
+
+The backend runs on Vercel's free plan, so if nobody has used it for a while, the first request can take about 20–35 seconds while it starts up and loads the knowledge base. After that it's fast.
+
+## Features
+
+- **Five personalised questions** per request, with single choice, multi-select, your own answer, extra context, skip, or "not decided yet".
+- **Evidence-checked classification** into Confirmed, Unclear and Missing, plus **contradictions**, **technical risks** and **dependencies**.
+- **Knowledge-base retrieval (RAG)**: 127 curated checklist items across 8 domains, retrieved with ChromaDB and LlamaIndex.
+- **Clarity score** that is transparent about what it means: a measure of open points found, not a guarantee.
+- **Brief Studio**: inline editing with autosave, restore, re-analysis, and PDF export with ₹ support.
+- **Clarity World** (3D), **Requirement Graph**, **Decision Quest**.
+- **Toolkit**: Health Check, Deliverable Builder, Scope Guard, Client Question Pack, Project Snapshot.
+- **History** with versions and "what changed"; **Start a New Journey** keeps earlier projects.
+- **INR by default** for Indian users. A currency you write yourself (for example `$5,000`) is never converted.
+- **Dark and light themes**, phone layout, reduced-motion support, and a 2D fallback when 3D isn't available.
+
+## How I built it
+
+| Part | Technology |
+|---|---|
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Framer Motion, three.js + React Three Fiber, React Flow, jsPDF |
+| Backend | Python, FastAPI, Pydantic v2, Server-Sent Events for live progress |
+| AI | Google Gemini (`gemini-flash-lite-latest`); Anthropic Claude also supported |
+| RAG | LlamaIndex + ChromaDB + all-MiniLM-L6-v2 (ONNX) embeddings |
+| Evidence checking | pySBD sentence splitting + RapidFuzz quote matching |
+| Hosting | Vercel (frontend and backend, free Hobby plan), deployed from this repository's `main` branch |
+
+**Flow:** browser → FastAPI → preliminary analysis → five questions → knowledge-base retrieval → Intent → Extraction ∥ Ambiguity → Contradiction ∥ Risk → Clarification → evidence validator → brief.
+
+The AI key lives only in the backend's environment variables on Vercel. It never reaches the browser, and it is not in this repository.
+
+## Status (verified on the live deployment, 9 December 2026)
+
+| Check | Result |
+|---|---|
+| Full journey on the live site with real AI, in a fresh browser with no sign-in | 31 / 31 checks passed |
+| All six agents, knowledge retrieval and the evidence validator | All completed |
+| Knowledge base (RAG) on the live backend | Ready, 127 items |
+| Every Confirmed item backed by the user's own words | Yes |
+| Browser walkthrough on the deployed site (all screens, phone layout, PDF, themes) | 69 / 69 checks passed |
+| Backend tests | 22 / 22 passed |
+| GitHub CI (backend tests, frontend type-check, lint, build) | Passing |
+| API key in frontend code or GitHub | None found |
+
+Not measured yet: accuracy on a labelled test set, and behaviour under heavy load (the Gemini free tier is rate-limited).
 
 ---
 
 ## Contents
+- [What I built](#what-i-built) · [Try it in two minutes](#try-it-in-two-minutes) · [Features](#features) · [How I built it](#how-i-built-it) · [Status](#status-verified-on-the-live-deployment-9-december-2026)
+
 1. [Run it locally on Windows](#1-run-it-locally-on-windows)
 2. [Build the production version](#2-build-the-production-version)
 3. [Deploy it (judges only need the URL)](#3-deploy-it-judges-only-need-the-url)
@@ -146,14 +226,14 @@ uvicorn app.main:app --host 0.0.0.0 --port $PORT
 
 ## 3. Deploy it (judges only need the URL)
 
-Recommended, free to start:
+**The live version runs entirely on Vercel** (two projects from this repository: `frontend` and `backend`; see [3.2](#32-deploy-the-frontend-on-vercel) and [3.4](#34-backend-on-vercel-how-the-live-version-runs-free-hobby-plan)). Render and Hugging Face Spaces also work for the backend:
 
 | Part | Host | Why |
 |---|---|---|
-| Backend (FastAPI + ChromaDB + agents) | **Render** web service (`render.yaml` included) | Python host with environment-variable secrets; the backend uses about 300 MB of RAM, within the free 512 MB |
 | Frontend (Next.js) | **Vercel** | First-class Next.js hosting, free Hobby plan |
+| Backend (FastAPI + ChromaDB + agents) | **Vercel** (live) or **Render** (`render.yaml` included) | Vercel: same platform as the frontend; an idle backend restarts in about 20–35 s. Render: a long-running Python server that sleeps after 15 min on the free plan |
 
-You configure the AI key **once**, in Render. After that, judges just open the Vercel URL: no key, no account, no setup. No database is needed: projects and History live in each visitor's browser (localStorage); the knowledge-base vectors are rebuilt by the backend on start.
+You configure the AI key **once**, on the backend host. After that, judges just open the Vercel URL: no key, no account, no setup. No database is needed: projects and History live in each visitor's browser (localStorage); the knowledge-base vectors are rebuilt by the backend on start.
 
 **First, put the code on GitHub.** Both hosts deploy from a GitHub repository. Create a repository, then from the `BRIEFLY_AI_FINAL` folder:
 ```powershell
@@ -202,7 +282,7 @@ git push -u origin main
 
 If you prefer more memory and no 15-minute sleep: create a **Space** with **SDK: Docker**, upload the contents of the `backend` folder, and use `deploy/huggingface-space-README.md` as the Space's `README.md` (it sets `app_port: 8000`). In **Settings → Variables and secrets** add the secret `LLM_API_KEY` and the variable `BRIEFLY_CORS_ORIGINS`. Free Spaces sleep after about 48 hours without traffic.
 
-### 3.4 Alternative: backend on Vercel too (free Hobby plan, no sleep)
+### 3.4 Backend on Vercel (how the live version runs, free Hobby plan)
 
 The backend also runs on Vercel's Python runtime (FastAPI is detected automatically):
 
