@@ -202,14 +202,26 @@ git push -u origin main
 
 If you prefer more memory and no 15-minute sleep: create a **Space** with **SDK: Docker**, upload the contents of the `backend` folder, and use `deploy/huggingface-space-README.md` as the Space's `README.md` (it sets `app_port: 8000`). In **Settings → Variables and secrets** add the secret `LLM_API_KEY` and the variable `BRIEFLY_CORS_ORIGINS`. Free Spaces sleep after about 48 hours without traffic.
 
+### 3.4 Alternative: backend on Vercel too (free Hobby plan, no sleep)
+
+The backend also runs on Vercel's Python runtime (FastAPI is detected automatically):
+
+1. https://vercel.com/new → import the repository again as a **second project** → **Root Directory: `backend`** (Framework Preset: FastAPI).
+2. **Settings → Environment Variables** (Production):
+   - `GEMINI_API_KEY` = your Gemini key → tick **Sensitive**. This is the only place the key is configured.
+   - `BRIEFLY_CORS_ORIGINS` = your frontend URL, e.g. `https://briefly-ai.vercel.app` (no trailing slash).
+3. **Deploy**, then set the frontend's `NEXT_PUBLIC_API_URL` to this backend's URL and redeploy the frontend.
+
+How RAG works there: Vercel's code folder and home directory are read-only and nothing persists between instances, so on Vercel the backend detects the platform (`VERCEL=1`), keeps the ChromaDB index **in memory**, and caches the embedding model in the temp folder. Each new instance downloads the model and indexes the 127 checklist items once (a few seconds); the first analysis on a cold instance waits for that instead of skipping the knowledge base. `/api/health` shows `rag_ready`, `rag_storage` (`in-memory` on Vercel, `persistent` elsewhere) and `rag_build_seconds`.
+
 ---
 
 ## 4. Verify the deployment
 
-1. **Backend health:** open `https://<backend>/api/health`. Expect `"status": "ok"`, `"llm_configured": true`, and after a minute `"rag_ready": true`. The key itself never appears.
+1. **Backend health:** open `https://<backend>/api/health`. Expect `"status": "ok"`, `"llm_configured": true`, and `"rag_ready": true` once the knowledge base is indexed (on Vercel, after the first question request on a fresh instance). The key itself never appears.
 2. **Frontend:** open `https://<frontend>` in a private window. You should see **WELCOME TO BRIEFLY AI** in the dark theme, with no black Next.js badge.
 3. **End to end:** click **Enter BRIEFLY AI → Start your journey**, pick the **College Technology Festival** example, **Bring it to life**, answer the five questions, and wait for the agents. You should reach Clarity World, then open Brief Studio and **Download PDF**.
-4. **CORS:** if step 3 says it can't reach the engine but step 1 works, `BRIEFLY_CORS_ORIGINS` in Render doesn't exactly match the frontend URL (including `https://`, no trailing slash).
+4. **CORS:** if step 3 says it can't reach the engine but step 1 works, `BRIEFLY_CORS_ORIGINS` on the backend host doesn't exactly match the frontend URL (including `https://`, no trailing slash).
 
 ---
 

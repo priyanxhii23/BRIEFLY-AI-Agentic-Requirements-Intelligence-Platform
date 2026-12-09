@@ -17,8 +17,11 @@ from __future__ import annotations
 import hashlib
 import logging
 import math
+import os
 import re
+import tempfile
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -35,6 +38,31 @@ from ..models import KBReference
 
 log = logging.getLogger("briefly.rag")
 
+# Serverless hosts (Vercel, AWS Lambda) give a read-only code folder and home directory; only the temp folder is
+# writable, and nothing written there survives the instance. There the index lives in memory and the embedding
+# model is cached in the temp folder. Everywhere else (local, Docker, Render) the index persists on disk as before.
+SERVERLESS = bool(os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
+
+
+def _writable(path: Path) -> bool:
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path):
+            pass
+        return True
+    except OSError:
+        return False
+
+
+def _model_cache_dir() -> Path:
+    default = Path(ONNXMiniLM_L6_V2.DOWNLOAD_PATH)
+    configured = os.getenv("BRIEFLY_MODEL_CACHE")
+    if configured:
+        return Path(configured)
+    if SERVERLESS or not _writable(default.parent):
+        return Path(tempfile.gettempdir()) / "briefly" / "onnx_models" / ONNXMiniLM_L6_V2.MODEL_NAME
+    return default
+
 
 class MiniLMEmbedding(BaseEmbedding):
     """LlamaIndex embedding adapter for the Sentence-Transformers all-MiniLM-L6-v2 model (ONNX build)."""
@@ -43,6 +71,7 @@ class MiniLMEmbedding(BaseEmbedding):
 
     def __init__(self) -> None:
         super().__init__(model_name="all-MiniLM-L6-v2", embed_batch_size=64)
+        ONNXMiniLM_L6_V2.DOWNLOAD_PATH = _model_cache_dir()
         self._ef = ONNXMiniLM_L6_V2()
 
     def _embed(self, texts: list[str]) -> list[list[float]]:
@@ -103,21 +132,49 @@ class KnowledgeBase:
         self._embed: MiniLMEmbedding | None = None
         self._lock = threading.Lock()
         self.error: str | None = None
+        self.storage: str | None = None
+        self.build_seconds: float | None = None
+        self._failed_at = 0.0
 
     @property
     def ready(self) -> bool:
         return self._index is not None
+
+    @property
+    def building(self) -> bool:
+        return self._lock.locked()
+
+    def _client(self):
+        if not SERVERLESS and _writable(self.persist_dir):
+            self.storage = "persistent"
+            return chromadb.PersistentClient(path=str(self.persist_dir))
+        self.storage = "in-memory"
+        return chromadb.EphemeralClient()
+
+    def ensure_ready(self) -> bool:
+        """Build the index if needed and wait for a build already in progress. Returns whether RAG is ready.
+
+        Called before every retrieval, so an analysis never silently skips the knowledge base just because the
+        background build has not finished (serverless instances pause background work between requests)."""
+        if self.ready:
+            return True
+        if self.error and time.monotonic() - self._failed_at < 30:
+            return False  # failed moments ago; do not retry on every call
+        self.build()
+        return self.ready
 
     def build(self) -> None:
         """Load and index the knowledge base. Re-indexes automatically when the files change."""
         with self._lock:
             if self._index is not None:
                 return
+            started = time.monotonic()
             try:
+                self.error = None
                 self.chunks = load_chunks(self.directory)
                 digest = hashlib.sha1("".join(c.id + c.text for c in self.chunks).encode()).hexdigest()[:10]
                 self._embed = MiniLMEmbedding()
-                client = chromadb.PersistentClient(path=str(self.persist_dir))
+                client = self._client()
                 name = f"briefly_kb_{digest}"
                 collection = client.get_or_create_collection(name, metadata={"hnsw:space": "cosine"})
                 store = ChromaVectorStore(chroma_collection=collection)
@@ -134,9 +191,12 @@ class KnowledgeBase:
                     ]
                     ctx = StorageContext.from_defaults(vector_store=store)
                     self._index = VectorStoreIndex(nodes, storage_context=ctx, embed_model=self._embed)
-                log.info("Knowledge base ready: %d chunks in %s", len(self.chunks), name)
+                self.build_seconds = round(time.monotonic() - started, 1)
+                log.info("Knowledge base ready: %d chunks in %s (%s, %.1fs)", len(self.chunks), name, self.storage,
+                         self.build_seconds)
             except Exception as exc:  # the app still works without RAG, and says so
                 self.error = f"{type(exc).__name__}: {exc}"
+                self._failed_at = time.monotonic()
                 log.exception("Knowledge base failed to build")
 
     def retrieve(self, query: str, top_k: int = 10) -> list[KBReference]:

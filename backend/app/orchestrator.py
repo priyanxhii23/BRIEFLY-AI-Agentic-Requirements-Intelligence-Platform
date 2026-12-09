@@ -58,6 +58,7 @@ async def clarify_stream(request: str, llm: LLM, kb: KnowledgeBase) -> AsyncIter
     yield _event("stage", stage="reading", label="Getting to know your idea")
     prelim = await preliminary.run(ctx, llm)
     yield _event("stage", stage="retrieving", label="Finding the details that matter")
+    await asyncio.to_thread(kb.ensure_ready)
     ctx.knowledge = await asyncio.to_thread(kb.retrieve, f"{prelim.project_type}. {prelim.objective}. {request}", 8)
     yield _event("stage", stage="questions", label="Preparing questions that make your brief stronger",
                  scene=classify_scene(prelim.project_type, request))
@@ -71,6 +72,7 @@ async def clarify(request: str, llm: LLM, kb: KnowledgeBase) -> ClarifyResponse:
     sentences = segment_request(request)
     ctx = AgentContext(request=request, sentences=sentences)
     prelim = await preliminary.run(ctx, llm)
+    await asyncio.to_thread(kb.ensure_ready)
     ctx.knowledge = await asyncio.to_thread(kb.retrieve, f"{prelim.project_type}. {prelim.objective}. {request}", 8)
     questions = await clarification.generate_mcqs(ctx, llm, prelim)
     return ClarifyResponse(preliminary=prelim, questions=questions, sentences=sentences, knowledge_used=ctx.knowledge,
@@ -124,6 +126,7 @@ async def analyse(req: AnalyzeRequest, llm: LLM, kb: KnowledgeBase) -> AsyncIter
     t = _Timed("rag")
     yield _event("agent", agent="rag", name=AGENTS["rag"], status="running", summary="Searching the curated knowledge base")
     query = (req.preliminary.project_type + ". " + req.preliminary.objective + ". " if req.preliminary else "") + req.request
+    await asyncio.to_thread(kb.ensure_ready)
     ctx.knowledge = await asyncio.to_thread(kb.retrieve, query, 10)
     user_texts = [u.text for u in sentences] + [u.text for u in answers]
     gaps = await asyncio.to_thread(kb.coverage_gaps, ctx.knowledge, user_texts)
